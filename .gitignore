@@ -3,7 +3,10 @@
 .env.*
 !.env.example
 
-# Local Databases (SQLite)
+# Vercel
+.vercel/
+
+# Local Databases (legacy reference)
 *.db
 *.db-wal
 *.db-shm
@@ -13,7 +16,10 @@
 *.sqlite3-shm
 *.sqlite3-journal
 
-# Python
+# Local Uploads
+data/uploads/
+
+# Python (temporary reference folder)
 __pycache__/
 *.py[cod]
 .venv/
@@ -22,9 +28,8 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# Node / Frontend / Build Outputs
+# Node / Vite / Build Outputs
 node_modules/
-.next/
 dist/
 out/
 .vite/

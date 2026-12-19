@@ -1,0 +1,11 @@
+backend/
+.agents/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite3
+GEMINI.md
+CONTRACT.md
+MODEL_ROUTING.md
+SPEC.md

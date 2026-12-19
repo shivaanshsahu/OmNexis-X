@@ -1,139 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CIVIX AI — Autonomous Civic Grievance Management &amp; Resolution</title>
+    <title>CIVIX AI — Autonomous Civic Grievance Management & Resolution</title>
     <meta
       name="description"
-      content="CIVIX AI uses autonomous agents with official human sign-off to investigate, coordinate, track, and verify civic grievances across India."
+      content="CIVIX AI uses intelligent autonomous agents to investigate, coordinate, track, and verify civic grievances—bringing transparency and accountability to public services."
     />
-    <meta http-equiv="refresh" content="0; url=./frontend/dist/index.html" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #f6f8fc;
-        --card: #ffffff;
-        --ink: #0f172a;
-        --muted: #475569;
-        --border: #e2e8f0;
-        --brand: #1d4ed8;
-        --brand-hover: #1e40af;
-        --teal: #0f766e;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #080f1f;
-          --card: #101d35;
-          --ink: #f4f7fc;
-          --muted: #94a6c8;
-          --border: rgba(148, 166, 200, 0.2);
-          --brand: #3b82f6;
-          --brand-hover: #2563eb;
-          --teal: #16d6b0;
-        }
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        background: radial-gradient(circle at top right, rgba(29, 78, 216, 0.14), transparent 48%),
-          radial-gradient(circle at bottom left, rgba(15, 118, 110, 0.12), transparent 45%),
-          var(--bg);
-        color: var(--ink);
-        font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      }
-      .card {
-        width: 100%;
-        max-width: 560px;
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 24px;
-        padding: 36px 32px;
-        box-shadow: 0 20px 50px -24px rgba(15, 23, 42, 0.25);
-        text-align: center;
-      }
-      .badge {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--teal);
-        border: 1px solid currentColor;
-        border-radius: 999px;
-        padding: 4px 12px;
-        opacity: 0.9;
-      }
-      h1 {
-        margin: 18px 0 10px;
-        font-family: 'Space Grotesk', system-ui, sans-serif;
-        font-size: 28px;
-        line-height: 1.2;
-      }
-      p {
-        margin: 0 0 24px;
-        color: var(--muted);
-        font-size: 14px;
-        line-height: 1.6;
-      }
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        background: var(--brand);
-        color: #ffffff;
-        text-decoration: none;
-        font-weight: 600;
-        font-size: 14px;
-        padding: 12px 24px;
-        border-radius: 999px;
-        transition: background 0.15s ease, transform 0.15s ease;
-      }
-      .btn:hover {
-        background: var(--brand-hover);
-        transform: translateY(-1px);
-      }
-      .meta {
-        margin-top: 22px;
-        font-size: 12px;
-        color: var(--muted);
-      }
-      code {
-        font-family: ui-monospace, SFMono-Regular, monospace;
-        font-size: 11px;
-        padding: 2px 6px;
-        border-radius: 6px;
-        border: 1px solid var(--border);
-      }
-    </style>
   </head>
-  <body>
-    <main class="card">
-      <span class="badge">CIVIX AI &bull; GOV-01</span>
-      <h1>Civic Grievance Resolution Platform</h1>
-      <p>
-        Launching the application. On Vercel, <code>vercel.json</code> builds
-        <code>frontend/dist</code> automatically and serves the compiled React app
-        at the root URL.
-      </p>
-      <a class="btn" href="./frontend/dist/index.html">Open CIVIX AI Portal &rarr;</a>
-      <p class="meta">
-        Auth: Firebase (<code>omnexis-x</code>) &nbsp;&bull;&nbsp; Data &amp; Storage: Vercel (Postgres + Blob)
-      </p>
-    </main>
+  <body class="bg-[#080F1F] text-[#F4F7FC] antialiased selection:bg-[#00D5FF]/30 selection:text-[#F4F7FC]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

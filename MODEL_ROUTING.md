@@ -29,15 +29,13 @@ flowchart LR
 | **Escalation Agent** | `nvidia/nemotron-3.5-lightning-30b-a3b` + Python rules | `POST https://integrate.api.nvidia.com/v1/chat/completions` | `chat_completions` | `NVIDIA_API_KEY_INTAKE` | Deterministic Python escalation rules |
 | **Safety Guardrail (Optional R3)** | `nvidia/nemoguard-jailbreak-detect` | `POST https://integrate.api.nvidia.com/v1/chat/completions` | `safety_guard` | `NVIDIA_API_KEY_SAFETY` | Bypass cleanly only if key unset (log `skipped`) |
 
-> **Optional Bonus Track:** `OLOSTEP_API_KEY` is reserved for optional Olostep integrations and is never required for core grievance verification or the school-entrance benchmark.
-
 ## 3. Per-Agent Implementation Contracts
 
 ### Intake & Coordination Agent (`NVIDIA_API_KEY_INTAKE`)
 - Model: `nvidia/nemotron-3.5-lightning-30b-a3b` via OpenAI-SDK-compatible `POST https://integrate.api.nvidia.com/v1/chat/completions`.
 - Supports structured JSON output and tool calling.
-- **Intake:** Extracts category, asset hints, severity, landmarks, road-side clues, and missing non-critical fields (never over-blocking safe routing when e.g. `gate_label` is omitted).
-- **Coordination:** Drafts clear status notices, department handoff summaries, citizen updates, and missing-evidence requests without overriding Python state transitions.
+- **Intake & Priority Ranking:** Extracts category, asset hints, severity (`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`), short `priority_reasoning`, landmarks, road-side clues, and missing non-critical fields (never over-blocking safe routing when e.g. `gate_label` is omitted).
+- **Coordination & Action Plan:** Generates department handoff briefs, SLA target (`sla_hours`), interactive Officer `resolution_checklist`, plain-language citizen acknowledgment/next-step updates (`POST /api/grievances/{id}/draft-update`), and missing-evidence requests without overriding server-side state transitions.
 
 ### Investigation Agent — Semantic + Spatial Deduplication (`NVIDIA_API_KEY_RETRIEVAL`)
 1. **Embeddings:** `nvidia/nemotron-3.5-embed-1b` via `POST https://integrate.api.nvidia.com/v1/embeddings`:
@@ -83,8 +81,9 @@ flowchart LR
 - Returns calibrated probabilities & confidence scores paired with deterministic Python `department_router` and `state_machine`.
 - **Mandatory Fallback:** If `/v1/systemone` errors, times out, or returns an unexpected payload, fall back to `nvidia/nemotron-3.5-lightning-30b-a3b` via `/v1/chat/completions` and log `fallback_used=true` + fallback reason in `agent_traces`.
 
-### Verification Agent — Photo Comparison (`NVIDIA_API_KEY_VISION`)
+### Verification Agent — Photo Comparison & Authenticity (`NVIDIA_API_KEY_VISION`)
 - Model: `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` via `POST https://integrate.api.nvidia.com/v1/chat/completions` with base64 data-URI image inputs (`RESIDENT_INITIAL`, `DEPT_COMPLETION`, `RESIDENT_DISPUTE`).
+- **Intake Image Authenticity Screening:** On initial submission with an attached image, assesses authenticity (`Likely Genuine` | `Suspicious` | `Irrelevant` | `Uncertain`), confidence score, visible issue summary, and match-vs-description note, saving to `evidence_uploads.ai_analysis_json` and `grievances.ai_analysis.image_verification`.
 - **Known Model Constraints:**
   - Strict structured output (`response_format`) is **NOT** supported.
   - Reasoning mode is **ON** by default (responses may contain reasoning blocks before the final answer).
@@ -95,13 +94,15 @@ flowchart LR
   4. Feed the validated verdict into **Decision 8B** (`nemotron-3.5-decision-8b`) and deterministic Python state checks.
   5. If parsing fails after retry, do **NOT** fabricate a verdict—record `verdict="UNCERTAIN"`, `fallback_used=true`, and route to **Escalation Agent** / Administrator Review.
 
-### Escalation Agent (`NVIDIA_API_KEY_INTAKE`)
-- Model: `nvidia/nemotron-3.5-lightning-30b-a3b` paired with deterministic Python escalation rules.
+### Escalation & Executive Briefing Agent — Agent 6 (`NVIDIA_API_KEY_INTAKE`)
+- Model: `nvidia/nemotron-3.5-lightning-30b-a3b` paired with deterministic server-side escalation rules.
 - Triggers automatically on:
   - Department rejection (`POST /api/department/grievances/{id}/reject`)
   - Citizen dispute / counter-evidence (`POST /api/citizen/grievances/{id}/dispute`)
   - `OPPOSITE_SIDE` spatial check or `NO_MERGE` conflict
-  - Unparseable/low-confidence vision verification or uncertain evidence
+  - Unparseable/low-confidence vision verification, suspicious/irrelevant initial image authenticity, or uncertain evidence
+  - Manual **AI Auto-Escalation Sweep** (`POST /api/staff/escalation-sweep`) scanning active cases for overdue SLA, stale high/critical assignments, or unaddressed disputes
+- Also generates **Executive Briefings** (`POST /api/staff/statistics/briefing`) grounded strictly in live Neon Postgres statistics (`hotspots`, `priority_risks`, `recommended_actions`, `data_limitations`).
 - Routes case to **Administrator / Authorised Official Review** (`needs_admin_review = true`, `official_lock = true`). Never auto-closes a case.
 
 ## 4. Multi-Key Pool & Resilience Policy
@@ -115,8 +116,9 @@ Every NVIDIA NIM call resolves credentials strictly in this order:
 ### Retry & Rotation Behavior
 - On HTTP `429` (rate limit), timeout, or transient `5xx`:
   1. Rotate to the next unused key in the resolved chain.
-  2. Apply jittered exponential backoff (`base=1.0s`, capped, up to `NVIDIA_MAX_RETRIES=4`).
+  2. Apply jittered exponential backoff (`base=0.35s`, capped at `2.0s`, up to `NVIDIA_MAX_RETRIES=4`).
   3. Record every attempt's `retry_count`, `latency_ms`, and masked `key_alias` in `agent_traces`.
+- **Vercel Hobby Runtime Budget:** `Intake` and `Embeddings` execute in parallel (`Promise.all`), reranking and `/v1/systemone` use tight timeouts (`6s`/`8s`) with immediate deterministic fallbacks, and the overall pipeline enforces a `45s` budget under `maxDuration: 60` so serverless invocations always return structured JSON before gateway timeout.
 - If all keys are exhausted, execute the agent's documented fallback (cosine similarity / Lightning 30B / `UNCERTAIN` escalation) or record an explicit `error`/degraded state—**never** fabricate outputs.
 
 ### Secret Masking Rule
@@ -127,6 +129,6 @@ Every NVIDIA NIM call resolves credentials strictly in this order:
 
 Every API call, fallback, and symbolic guard execution writes an immutable row to `agent_traces` recording:
 - `agent_name`, `model_id`, `endpoint_type`, `key_alias`
-- `tool_calls` (deterministic Python tools executed + outcomes)
+- `tool_calls` (deterministic symbolic guards executed in `api/_lib/guards.js` + outcomes)
 - `confidence_score`, `uncertainty_note`, `fallback_used`
 - `latency_ms`, `retry_count`, `phase`, `summary`, `payload_json`, `created_at`

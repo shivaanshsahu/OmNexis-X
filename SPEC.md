@@ -3,7 +3,7 @@
 ## 1. Problem & Goal
 Municipal grievance systems routinely fail through **blind duplicate merging** (collapsing distinct nearby issues into one ticket) and **premature closure** (accepting a single completion photo as proof the entire problem is resolved).
 
-**CivicResolve** is a local-first, PostgreSQL-ready **multi-API NVIDIA NIM 6-agent platform** pairing Nemotron multimodal/decision/retrieval models (see [`MODEL_ROUTING.md`](./MODEL_ROUTING.md)) with deterministic FastAPI Python guardrails. It verifies evidence across opposite sides of a road, preserves immutable dispute and audit history, and enforces a hard **Authorised Official Approval** Red Line.
+**CivicResolve** is a Vercel-native **multi-API NVIDIA NIM 6-agent platform** pairing Nemotron multimodal/decision/retrieval models (see [`MODEL_ROUTING.md`](./MODEL_ROUTING.md)) with deterministic Node.js guardrails in `/api/` and Neon Serverless Postgres. It verifies evidence across opposite sides of a road, preserves immutable dispute and audit history, and enforces a hard **Authorised Official Approval** Red Line.
 
 ## 2. Six-Agent Pipeline
 1. **Intake Agent** (`nvidia/nemotron-3.5-lightning-30b-a3b`): Extracts category, severity, landmarks, and missing non-critical fields without over-blocking intake.

@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "./styles/tokens.css";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-midnight: #080F1F;
+  --color-surface: #101D35;
+  --color-surface-elevated: #152544;
+  --color-electric: #3478F6;
+  --color-cyan: #00D5FF;
+  --color-purple: #855BFF;
+  --color-teal: #16D6B0;
+  --color-success: #22C98B;
+  --color-warning: #FFB547;
+  --color-alert: #FF5B6E;
+  --color-soft-white: #F4F7FC;
+  --color-muted: #94A6C8;
+}

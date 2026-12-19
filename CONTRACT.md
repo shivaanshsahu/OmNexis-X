@@ -1,28 +1,14 @@
 # CivicResolve (GOV-01) — API, SQLAlchemy & Trace Contract
 
-Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/frontend` (3 role dashboards + Leaflet). Paired with [`MODEL_ROUTING.md`](./MODEL_ROUTING.md). Update this document before changing schemas, routes, or env vars.
+Single source of truth between root `/api` (Vercel Node.js Serverless Functions + Neon Serverless Postgres) and root `src/` (React 18 + Vite + Tailwind + 3 role dashboards + Leaflet). Paired with [`MODEL_ROUTING.md`](./MODEL_ROUTING.md). Update this document before changing schemas, routes, or env vars.
 
 ## 1. Conventions & Environment
 
-- **Base URL:** `http://localhost:8000/api` (`VITE_API_BASE_URL` or `NEXT_PUBLIC_API_BASE_URL`).
-- **Database Backend (`DB_BACKEND`):** `sqlite` (default) | `firebase`.
-  - When `DB_BACKEND=sqlite`: SQLAlchemy 2.0 ORM via `DATABASE_URL` (default: `sqlite:///./civicresolve.db`; PostgreSQL-ready via `postgresql+psycopg://...`).
-  - When `DB_BACKEND=firebase`: Cloud Firestore + Firebase Storage using `FIREBASE_CREDENTIALS_PATH`, `FIREBASE_PROJECT_ID`, and `FIREBASE_STORAGE_BUCKET`. **Fail-closed:** if `DB_BACKEND=firebase` and credentials/project ID are missing or placeholder values, the backend raises `RuntimeError` on startup/write or returns HTTP `503` — **ZERO silent fallback to SQLite**.
-  - Firestore collections mirror the 7 canonical entities: `grievances`, `evidence_uploads`, `disputes`, `agent_traces`, `audit_logs`, `users`, `notifications`.
-  - When `DB_BACKEND=sqlite` and valid Firebase credentials happen to be configured, optional non-blocking mirroring helpers in `backend/app/firebase_service.py` may mirror saved records/media when explicitly enabled (`FIREBASE_MIRROR_ON_SQLITE=true`).
-  - When SQLite dialect is active, attach a connect listener enabling `PRAGMA foreign_keys = ON;` and `PRAGMA journal_mode = WAL;`.
-  - Use portable column types (`String`, `Text`, `Float`, `Integer`, `Boolean`, `JSON`) — avoid SQLite-only syntax.
-- **Uploads & Cloud Media:** `UPLOADS_DIR` (default `./data/uploads`). Filenames stored as UUIDs; served safely via `GET /api/evidence/{evidence_id}/file` (or direct `https://` `storage_url` when hosted on Firebase Storage).
-  - Allowed images: `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif` (`image/*`), max `MAX_IMAGE_UPLOAD_MB` (default `10`).
-  - Allowed videos: `.mp4`, `.webm`, `.mov`, `.m4v`, `.mkv` (`video/*`), max `MAX_VIDEO_UPLOAD_MB` (default `50`).
-  - Disallowed extensions/MIME types return HTTP `400`; oversized payloads return HTTP `413`.
-  - Legacy safe docs `.pdf`/`.txt` remain capped at `MAX_IMAGE_UPLOAD_MB`.
-- **Firebase Env Vars (exact names; see `.env.example` & `FIREBASE_VIBECODE.md`):**
-  - Backend: `DB_BACKEND`, `FIREBASE_CREDENTIALS_PATH`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `MAX_IMAGE_UPLOAD_MB`, `MAX_VIDEO_UPLOAD_MB`.
-  - Frontend (`frontend/.env.example`): `VITE_API_BASE_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
-- **Vercel Deployment & Blob Storage Env Vars (server-side secret — NEVER expose `BLOB_READ_WRITE_TOKEN` in `VITE_*`):**
-  - Backend: `STORAGE_BACKEND` (`local` | `vercel_blob` | `firebase`), `BLOB_READ_WRITE_TOKEN`, `VERCEL_BLOB_STORE_URL`, `VERCEL_PROJECT_URL`.
-  - Frontend: `VITE_VERCEL_BLOB_STORE_URL` (public base URL only, zero secret tokens).
+- **Base URL:** Same-origin `/api` (`VITE_API_BASE_URL=/api`).
+- **Database:** Neon Serverless Postgres via `process.env.DATABASE_URL` (`@neondatabase/serverless`, Stage 2).
+  - Connection URL resolution order (pooled-first): `DATABASE_URL` → `POSTGRES_URL` → `POSTGRES_PRISMA_URL` → `DATABASE_URL_UNPOOLED` → `POSTGRES_URL_NON_POOLING`.
+  - Use portable PostgreSQL column types (`TEXT`, `DOUBLE PRECISION`, `INTEGER`, `BOOLEAN`, `JSONB`).
+- **Evidence Media:** Vercel Blob (`BLOB_READ_WRITE_TOKEN`, optional `VERCEL_BLOB_STORE_URL`, Stage 2). Zero local `UPLOADS_DIR`.
 - **Standardized AI Env Vars (exact names; see `.env.example` & `MODEL_ROUTING.md`):**
   1. `NVIDIA_API_KEY_INTAKE` — Intake, Coordination & Escalation (`nvidia/nemotron-3.5-lightning-30b-a3b`)
   2. `NVIDIA_API_KEY_RETRIEVAL` — Investigation Embeddings & Rerank (`nvidia/nemotron-3.5-embed-1b`, `nvidia/nemotron-3.5-rerank-1b`)
@@ -31,7 +17,6 @@ Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/front
   5. `NVIDIA_API_KEYS_POOL` — Comma-separated backup keys (`nvapi-key1,nvapi-key2`) for HTTP `429`/timeout rotation
   6. `NVIDIA_API_KEY` — Global fallback default NVIDIA NIM key
   7. `NVIDIA_API_KEY_SAFETY` — Optional Round 3 guardrail (`nvidia/nemoguard-jailbreak-detect`)
-  8. `OLOSTEP_API_KEY` — Optional Olostep bonus-track key
   - **Key Resolution Order:** Role-specific key → `NVIDIA_API_KEYS_POOL` (round-robin / rotate on `429` or timeout) → `NVIDIA_API_KEY`.
 - **IDs & Timestamps:** UUIDv4 strings (`String(36)`), ISO-8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`).
 - **Standard Error Envelope:**
@@ -58,7 +43,7 @@ Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/front
 - `EvidenceRole`: `RESIDENT_INITIAL` | `DEPT_PROGRESS` | `DEPT_COMPLETION` | `RESIDENT_DISPUTE` | `OFFICIAL_INSPECTION`
 - `DisputeType`: `OPPOSITE_SIDE_UNRESOLVED` | `PARTIAL_RESOLUTION` | `EVIDENCE_CONTRADICTION` | `DEPT_REJECTION` | `WRONG_DEPARTMENT` | `DUPLICATE_REJECTED` | `MANUAL_ESCALATION`
 - `DisputeStatus`: `OPEN` | `UNDER_ADMIN_REVIEW` | `UPHELD_REOPENED` | `UPHELD_SPLIT_SCOPE` | `DISMISSED_BY_OFFICIAL`
-- `AdminAction`: `ACCEPT_REQUEST` | `APPROVE_CLOSE` | `REQUEST_MORE_EVIDENCE` | `MARK_PARTIAL` | `REOPEN` | `SPLIT_NEW_CASE` | `REASSIGN_DEPT` | `DISMISS_DISPUTE`
+- `AdminAction`: `APPROVE_CLOSE` | `REQUEST_MORE_EVIDENCE` | `MARK_PARTIAL` | `REOPEN` | `SPLIT_NEW_CASE` | `REASSIGN_DEPT` | `DISMISS_DISPUTE`
 - `AgentName`: `intake` | `investigation` | `routing` | `coordination` | `verification` | `escalation` | `safety` | `symbolic_guard` | `human:official`
 - `EndpointType`: `chat_completions` | `embeddings` | `reranking` | `systemone` | `vision_chat` | `safety_guard` | `local_python` | `local_cosine_fallback`
 - `TracePhase`: `PLAN` | `TOOL_CALL` | `TOOL_RESULT` | `UNCERTAINTY` | `DECISION`
@@ -82,9 +67,9 @@ Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/front
 
 ---
 
-## 4. SQLAlchemy 2.0 Schema (7 Portable Tables)
+## 4. Neon Postgres Schema (8 Tables — Auto-Bootstrapped on First Request)
 
-Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero query changes.
+Connected via `process.env.DATABASE_URL` (Neon Serverless Postgres, `@neondatabase/serverless`). Tables are created automatically via idempotent `CREATE TABLE IF NOT EXISTS` statements on first request with zero manual SQL setup.
 
 ### 1. `grievances`
 | Column | SQLAlchemy Type | Notes |
@@ -112,12 +97,12 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 | `created_at`, `updated_at` | `String(30)` | ISO-8601 UTC NOT NULL |
 
 ### 2. `evidence_uploads`
-- `id` (`String(36)` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
-- `role` (`String(32)`), `uploader_id` (`String(80)`), `uploader_name` (`String(120)`), `uploader_role` (`String(32)`)
-- `file_path` (`String(255)`), `storage_url` (`String(1024)`, nullable — HTTPS Firebase Storage URL when uploaded client- or server-side), `mime_type` (`String(80)`), `media_type` (`String(128)`, nullable — canonical MIME/media classification e.g. `image/jpeg`, `video/mp4`), `caption` (`Text`)
-- `latitude`, `longitude`, `gps_accuracy_m` (`Float`), `side_of_road` (`String(20)`), `gate_label` (`String(80)`)
-- `captured_at`, `uploaded_at` (`String(30)`)
-- `analysis_model_id` (`String(100)`), `ai_analysis_json` (`JSON`), `raw_reasoning_excerpt` (`Text`)
+- `id` (`TEXT` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
+- `role` (`TEXT`), `uploader_id` (`TEXT`), `uploader_name` (`TEXT`), `uploader_role` (`TEXT`)
+- `file_path` (`TEXT`), `storage_url` (`TEXT`, nullable — Vercel Blob public URL), `media_type` (`TEXT`, nullable), `data_url` (`TEXT`, nullable — small-image fallback ≤ 2 MB when Blob token unset; zero local disk), `mime_type` (`TEXT`), `caption` (`TEXT`)
+- `latitude`, `longitude`, `gps_accuracy_m` (`DOUBLE PRECISION`), `side_of_road` (`TEXT`), `gate_label` (`TEXT`)
+- `captured_at`, `uploaded_at` (`TEXT`)
+- `analysis_model_id` (`TEXT`), `ai_analysis_json` (`JSONB`), `raw_reasoning_excerpt` (`TEXT`)
 
 ### 3. `disputes` (Immutable History)
 - `id` (`String(36)` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
@@ -143,56 +128,74 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 - `from_status` (`String(40)`, nullable), `to_status` (`String(40)`, nullable)
 - `rationale` (`Text`, nullable), `metadata_json` (`JSON`), `created_at` (`String(30)`)
 
-### 6. `users` (Real Auth & RBAC Accounts)
-- `id` (`String(36)` PK), `username` (`String(80)` UNIQUE, indexed), `email` (`String(160)` UNIQUE, nullable, indexed)
-- `full_name` (`String(120)`), `password_hash` (`String(255)` — salted `scrypt`, never plaintext)
-- `role` (`String(32)` — `CITIZEN` | `DEPARTMENT_OFFICIAL` | `ADMINISTRATOR`)
-- `department` (`String(60)`, nullable), `ward` (`String(80)`, nullable), `phone` (`String(40)`, nullable)
-- Indian citizen location & Firebase identity fields (all nullable for backward compatibility): `state` (`String(80)`), `district` (`String(100)`), `city` (`String(100)`), `municipal_authority` (`String(160)`), `ward_number` (`String(40)`), `ward_name` (`String(160)`), `residential_address` (`Text`), `pin_code` (`String(10)`), `firebase_uid` (`String(128)`, UNIQUE, indexed), `auth_provider` (`String(32)` — `local` | `password` | `google.com`), `email_verified` (`Boolean`, default `False`)
-- `status` (`String(20)` — `ACTIVE` | `SUSPENDED`), `created_at` (`String(30)`), `last_login_at` (`String(30)`, nullable)
-- Mirror Firestore collections for Firebase mode/rules: `citizens`, `admin_users`, `departments`, `wards`, `complaint_status` (plus canonical 7 collections).
+### 6. `users` (Test-Run Email Accounts — Passwordless)
+- `id` (`TEXT` PK), `username` (`TEXT` UNIQUE), `email` (`TEXT` UNIQUE, NOT NULL)
+- `display_name` (`TEXT`), `full_name` (`TEXT`) — no password, no OTP, no auth verification in test-run mode
+- `role` (`TEXT` — `CITIZEN` | `DEPARTMENT_OFFICIAL` | `ADMINISTRATOR`, selected on login)
+- `department` (`TEXT`, nullable), `ward` (`TEXT`, nullable), `phone` (`TEXT`, nullable)
+- Municipal location profile fields: `state`, `district`, `city`, `municipal_authority`, `ward_number`, `ward_name`, `residential_address`, `pin_code` (`TEXT`, nullable)
+- `auth_provider` (`TEXT`, default `test_email`), `email_verified` (`BOOLEAN`, default `TRUE`)
+- `status` (`TEXT` — `ACTIVE` | `SUSPENDED`), `created_at` (`TEXT`), `last_login_at` (`TEXT`, nullable)
 
 ### 7. `notifications` (Persistent Role & User Alerts)
-- `id` (`String(36)` PK), `recipient_role` (`String(32)`, indexed), `recipient_user_id` (`String(36)`, nullable, indexed)
-- `grievance_id` (`String(36)` FK -> `grievances.id`, CASCADE, nullable)
-- `title` (`String(160)`), `message` (`Text`), `type` (`String(20)` — `info` | `success` | `warning` | `alert`)
-- `read` (`Boolean`, default `False`), `created_at` (`String(30)`)
+- `id` (`TEXT` PK), `recipient_role` (`TEXT`, indexed), `recipient_user_id` (`TEXT`, nullable, indexed)
+- `grievance_id` (`TEXT` FK -> `grievances.id`, CASCADE, nullable)
+- `title` (`TEXT`), `message` (`TEXT`), `type` (`TEXT` — `info` | `success` | `warning` | `alert`)
+- `read` (`BOOLEAN`, default `FALSE`), `created_at` (`TEXT`)
+
+### 8. `complaints` (Unified Complaint Summary Synced With `grievances`)
+- `id` (`TEXT` PK), `user_email` (`TEXT`, NOT NULL, indexed)
+- `title` (`TEXT`, NOT NULL), `category` (`TEXT`, NOT NULL, default `other_civic`), `description` (`TEXT`, NOT NULL)
+- `status` (`TEXT`, NOT NULL, default `ASSIGNED`), `department` (`TEXT`, NOT NULL, default `general_civic`)
+- `ai_analysis` (`JSONB`, NOT NULL, default `{}`), `agent_actions` (`JSONB`, NOT NULL, default `[]`)
+- `grievance_id` (`TEXT` FK -> `grievances.id`, ON DELETE SET NULL, nullable)
+- `created_at` (`TEXT`, NOT NULL), `updated_at` (`TEXT`, NOT NULL)
 
 ---
 
-## 5. Role-Scoped REST API Endpoints
+## 5. Role-Scoped REST API Endpoints (4 Serverless Functions — Hobby Limit Safe)
 
-### Authentication & RBAC Endpoints
-- `POST /api/auth/login` (`JSON`: `{ "identifier": "username-or-email", "password": "..." }`) — Verifies salted `scrypt` hash, returns `{ "access_token": "...", "token_type": "bearer", "user": { ... } }`.
-- `POST /api/auth/register` (`JSON`: `{ "full_name": "...", "email": "...", "password": "...", "username"?: "...", "phone"?: "...", "ward"?: "...", "state"?: "...", "district"?: "...", "city"?: "...", "municipal_authority"?: "...", "ward_number"?: "...", "ward_name"?: "...", "residential_address"?: "...", "pin_code"?: "..." }`) — Validates Indian mobile/PIN when supplied, creates real `CITIZEN` account and returns bearer token + user.
-- `POST /api/auth/firebase` (`JSON`: `{ "id_token": "...", "full_name"?: "...", "phone"?: "...", "state"?: "...", "district"?: "...", "city"?: "...", "municipal_authority"?: "...", "ward_number"?: "...", "ward_name"?: "...", "residential_address"?: "...", "pin_code"?: "..." }`) — Verifies Firebase ID token (Email/Password or Google Sign-In) against `FIREBASE_PROJECT_ID`, creates/links a `CITIZEN` account (never escalates role), and returns backend bearer token + user.
-- `GET /api/auth/me` — Returns authenticated user profile (`401` if invalid/missing token).
-- `PATCH /api/auth/me` — Persists authenticated user's profile/address/ward updates (never modifies `role` or `status`).
-- Protected write endpoints (`/api/citizen/**`, `/api/department/**`, `/api/admin/**`, `/api/users/**`) require `Authorization: Bearer <token>` and enforce server-side role checks (`401` unauthenticated, `403` wrong role). Admin account is seeded idempotently from env (`ADMIN_USERNAME`, `ADMIN_PASSWORD`) — never hardcoded.
+Consolidated into **4 Vercel Node.js Serverless Functions** (`api/login.js`, `api/complaints.js`, `api/agents.js`, `api/index.js`) with shared underscore modules under `api/_lib/` so deployments stay well within Vercel Free (Hobby)'s 12-function limit.
+
+### Test-Run Login & Unified Complaints/Agents Endpoints
+- `POST /api/login` (`JSON`: `{ "email": "user@example.com", "display_name"?: "...", "name"?: "...", "role"?: "CITIZEN" | "DEPARTMENT_OFFICIAL" | "ADMINISTRATOR" }`) — Passwordless upsert in Postgres; preserves existing `users.role` when `role` is omitted (defaults to `CITIZEN` only for new accounts). Sets an `HttpOnly; SameSite=Lax; Path=/` session cookie (`civicresolve_session`) for browser media previews and returns `{ "access_token": "...", "token_type": "bearer", "user": { ... } }`.
+- `POST /api/auth/logout` — Clears the `civicresolve_session` cookie and returns `{ "ok": true }`.
+- `GET /api/complaints` (Authenticated) — Lists synced `complaints` rows scoped by role:
+  - `CITIZEN`: strictly own `user_email` only (returns `403` on explicit foreign `?user_email=`), `agent_actions` emptied and `ai_analysis` simplified to `{ summary, recommended_department, severity }`.
+  - `DEPARTMENT_OFFICIAL`: scoped to `users.department` when assigned (`403` on foreign `?department=`), or all departments when unassigned.
+  - `ADMINISTRATOR`: full list with all optional filters (`?user_email=&status=&category=&department=`).
+- `POST /api/complaints` (Authenticated) — Submits a complaint bound to the authenticated user (`title`, `description`, `category`, optional GPS/photo), runs live NVIDIA NIM agent workflow, persists `grievances` + `complaints` + `agent_traces`, returns structured JSON (`201`). Citizen responses simplify `ai_analysis` and hide `agent_actions`.
+- `GET /api/agents` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`) — Agent registry, model IDs, and zero-secret key pool readiness booleans. Returns `401` when logged out and `403` for `CITIZEN`.
+- `POST /api/agents` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`) — Runs live NVIDIA NIM pipeline against an existing case (`mode`: `full` | `intake` | `verification`, dept-scoped when Officer has `users.department` set) or ad-hoc triage request (never closes a case).
+- `POST /api/grievances/{grievance_id}/draft-update` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`, dept-scoped) — Calls Coordination Agent (`nemotron-3.5-lightning-30b-a3b`) grounded in real case state, evidence, and disputes to return a plain-language citizen reply draft (`{ draft_message, tone, next_step, model_id, fallback_used, latency_ms, key_alias }`). Logs an `agent_traces` event.
+- `PATCH /api/grievances/{grievance_id}/checklist` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`, dept-scoped) — Toggles or updates Officer resolution checklist items stored in `grievances.ai_analysis.resolution_checklist` and logs an `audit_logs` entry.
+- `POST /api/staff/escalation-sweep` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`, dept-scoped when Officer has `users.department`) — Scans active non-closed cases for SLA breach, stale unacknowledged high/critical issues, open disputes, or suspicious/irrelevant image authenticity flags. Runs Escalation Agent (`nemotron-3.5-lightning-30b-a3b`) on candidates, sets `needs_admin_review = true`, increments `escalation_level`, preserves `official_lock = true` (never closes cases), logs `agent_traces` + `audit_logs`, and returns `{ scanned_count, escalated_count, skipped_count, escalated_cases }`.
+- `GET /api/staff/statistics` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`, dept-scoped when Officer has `users.department`) — Computes real PostgreSQL aggregations (`summary`, `priority_breakdown`, `status_breakdown`, `image_authenticity_breakdown`, `category_breakdown`, `department_breakdown`, `trend`, `agent_health`) with zero hardcoded KPIs. Optional `?days=7|14|30&department=...&category=...`.
+- `POST /api/staff/statistics/briefing` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`, dept-scoped when Officer has `users.department`) — Aggregates live Postgres stats and calls Escalation/Executive Agent (Agent 6, `nemotron-3.5-lightning-30b-a3b`) to return `{ stats, briefing: { headline, executive_summary, hotspots, priority_risks, recommended_actions, data_limitations }, model_id, endpoint_type, key_alias, fallback_used, latency_ms, generated_at }`.
+- `POST /api/auth/login` (`JSON`: `{ "email": "user@example.com", "display_name"?: "...", "role"?: "CITIZEN" | "DEPARTMENT_OFFICIAL" | "ADMINISTRATOR" }`) — Auto-creates or loads user by email (preserving existing `role` if omitted), sets `civicresolve_session` cookie, and returns `{ "access_token": "...", "token_type": "bearer", "user": { ... } }`.
+- `GET /api/auth/me` — Returns current session user profile.
+- `PATCH /api/auth/me` — Updates profile & municipal location fields.
+- `/register` redirects to `/login` in the SPA.
 
 ### Notifications & User Management Endpoints
-- `GET /api/notifications` — Authenticated user/role notifications.
-- `POST /api/notifications/{notification_id}/read` — Marks notification read.
-- `POST /api/notifications/read-all` — Marks visible notifications read.
-- `GET /api/users` (`ADMINISTRATOR`) — Lists real user accounts (never returns `password_hash`).
-- `POST /api/users` (`ADMINISTRATOR`) — Creates real `CITIZEN` / `DEPARTMENT_OFFICIAL` / `ADMINISTRATOR` account with hashed password.
-- `PATCH /api/users/{user_id}` (`ADMINISTRATOR`) — Updates role, department, ward, or `status`.
+- `GET /api/notifications` (Authenticated) — Returns notifications targeted to `recipient_user_id = user.id` OR broadcast to `recipient_user_id IS NULL AND recipient_role = user.role` (never leaks another user's targeted alerts).
+- `POST /api/notifications/{notification_id}/read` (Authenticated) — Marks owned/role-broadcast notification read (`ADMINISTRATOR` may mark any).
+- `POST /api/notifications/read-all` (Authenticated) — Marks visible owned/role-broadcast notifications read.
+- `GET /api/users` (`ADMINISTRATOR`) — Lists real user accounts.
+- `POST /api/users` (`ADMINISTRATOR`) — Creates passwordless test-run `CITIZEN` / `DEPARTMENT_OFFICIAL` / `ADMINISTRATOR` account (`email` required; `password` ignored).
+- `PATCH /api/users/{user_id}` (`ADMINISTRATOR`) — Updates role, department, ward, phone, or `status`.
 
 ### Global Admin Telemetry Feeds
 - `GET /api/traces` (`ADMINISTRATOR`) — Recent `agent_traces` across all grievances (optional `?agent_name=...&fallback_only=true`).
-- `GET /api/disputes` (`CITIZEN` / `ADMINISTRATOR`) — Immutable dispute records (citizens see their own cases; admins see all).
+- `GET /api/disputes` (Authenticated) — Immutable dispute records (`CITIZEN` sees own cases matched by `citizen_id` or `contact_email` with internal comparison JSON stripped; `DEPARTMENT_OFFICIAL` scoped to assigned `users.department` when set; `ADMINISTRATOR` sees all).
 - `GET /api/audit-logs` (`ADMINISTRATOR`) — Append-only `audit_logs` across all grievances.
 
 ### System & Shared Read Endpoints
-- `GET /api/health` — DB backend & dialect, Firebase readiness boolean (**zero secrets, no credentials path**), upload limits, NVIDIA key readiness booleans & pool count, configured model IDs:
+- `GET /api/health` — DB dialect (`postgresql`), `db_backend`, `database_ready`, storage backend, upload limits. Exposes `nvidia_keys_configured` and `models` **only** when authenticated as `DEPARTMENT_OFFICIAL` or `ADMINISTRATOR`:
   ```json
   {
     "status": "ok",
-    "db_backend": "sqlite",
-    "database_dialect": "sqlite",
-    "firebase_configured": false,
-    "max_image_upload_mb": 10,
-    "max_video_upload_mb": 50,
+    "database_dialect": "postgresql",
     "nvidia_keys_configured": {
       "intake": true,
       "retrieval": true,
@@ -200,8 +203,7 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
       "vision": true,
       "pool_count": 2,
       "default": true,
-      "safety": false,
-      "olostep": false
+      "safety": false
     },
     "models": {
       "intake_coordination_escalation": "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -213,24 +215,24 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
     }
   }
   ```
-- `GET /api/grievances` — Query filters: `status`, `department`, `dept_ack_status`, `has_open_dispute`, `needs_admin_review`, `search`.
-- `GET /api/grievances/{grievance_id}` — Full record (`grievance`, `evidence_uploads`, `disputes`, `agent_traces`, `audit_logs`, `road_reference`, `allowed_actions`).
-- `GET /api/grievances/{grievance_id}/traces` — Optional `?run_id=...`, ordered by `created_at ASC, seq ASC`.
-- `GET /api/grievances/{grievance_id}/disputes` — Full immutable dispute history.
-- `GET /api/grievances/{grievance_id}/audit-logs` — Full append-only audit log.
-- `GET /api/evidence/{evidence_id}/file` — Streams local image/video safely (path-traversal protected), or redirects (`307`) to validated `https://` `storage_url` when hosted in Firebase Storage.
+- `GET /api/grievances` (Authenticated) — Role-scoped list (`CITIZEN`: own `citizen_id`/`contact_email` with redacted internal AI/debug fields; `DEPARTMENT_OFFICIAL`: assigned `department` when set, else all; `ADMINISTRATOR`: all). Staff records include `ai_analysis` (`priority_reasoning`, `sla_hours`, `image_verification`, `resolution_checklist`, `agent_decisions`, `handoff_brief`, `citizen_update`). Citizen records include only a simplified citizen-safe `ai_analysis` (`summary`, `citizen_update`, `recommended_department`, `severity`, `image_verification_status`, `image_verification_label`, `image_match_note`, `sla_label`). Query filters: `status`, `department`, `dept_ack_status`, `has_open_dispute`, `needs_admin_review`, `search`.
+- `GET /api/grievances/{grievance_id}` (Authenticated + owner/dept check) — Full record for staff; for `CITIZEN`, returns `agent_traces: []`, `audit_logs: []`, stripped evidence AI metadata (`analysis_model_id`, `ai_analysis_json`, `raw_reasoning_excerpt`), stripped dispute comparison JSON, and citizen-safe `allowed_actions` (`confirm`, `dispute`).
+- `GET /api/grievances/{grievance_id}/traces` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`, dept-scoped if assigned) — Optional `?run_id=...`, ordered by `created_at ASC, seq ASC`.
+- `GET /api/grievances/{grievance_id}/disputes` (Authenticated + owner/dept check) — Full immutable dispute history (internal JSON stripped for `CITIZEN`).
+- `GET /api/grievances/{grievance_id}/audit-logs` (`DEPARTMENT_OFFICIAL` / `ADMINISTRATOR`, dept-scoped if assigned) — Full append-only audit log.
+- `GET /api/evidence/{evidence_id}/file` (Authenticated via Bearer header or `civicresolve_session` cookie + owner/dept check) — Redirects (`302`) to Vercel Blob `storage_url` or streams stored `data_url` bytes safely with verified `Content-Type` and `Cache-Control: private`.
 
 ### Citizen Endpoints
-- `POST /api/citizen/grievances` (alias: `POST /api/grievances`, `multipart/form-data`) — Required: `title`, `description`, `category`, `latitude`, `longitude`. Optional (non-blocking): `photo`, `video`, `media` (multiple files allowed), `supporting_document`, `firebase_media_urls` (JSON array of `{ "url": "https://...", "media_type": "image/jpeg|video/mp4", "filename": "...", "size_bytes": 1234 }`), `caption`, `citizen_id`, `citizen_name`, `gps_accuracy_m`, `road_segment_id`, `side_of_road`, `gate_label`, `captured_at`. Accepts image/* (<= `MAX_IMAGE_UPLOAD_MB`) and video/* (<= `MAX_VIDEO_UPLOAD_MB`). Runs **Safety (optional) → Intake → Investigation → Routing → Coordination**. Returns `201`.
-- `POST /api/citizen/grievances/{grievance_id}/confirm` (`JSON`: `{ "citizen_id": "...", "note": "..." }`) — Logs citizen confirmation (`audit_logs` + `citizen_confirmed=true`). **Does NOT unlock or close the case.**
-- `POST /api/citizen/grievances/{grievance_id}/dispute` (`multipart/form-data`) — Required: `description` (or `caption`), optional `photo`, `video`, `media`, `firebase_media_urls`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`, `citizen_id`, `citizen_name`. Runs **Investigation → Verification (Omni 30B → Decision 8B + Python checks) → Escalation**. Creates immutable `disputes` row, keeps `official_lock=true`. Returns `201`.
+- `POST /api/citizen/grievances` (`multipart/form-data`) — Required: `title`, `description`, `category`, `latitude`, `longitude`. Optional (non-blocking): `photo`, `caption`, `citizen_id`, `citizen_name`, `gps_accuracy_m`, `road_segment_id`, `side_of_road`, `gate_label`, `captured_at`. Runs **Safety (optional) → Intake → Investigation → Routing → Coordination**. Returns `201` (redacted detail payload for `CITIZEN`).
+- `POST /api/citizen/grievances/{grievance_id}/confirm` (`JSON`: `{ "citizen_id": "...", "note": "..." }`) — Owner check enforced (unless `ADMINISTRATOR`). Logs citizen confirmation (`audit_logs` + `citizen_confirmed=true`). **Does NOT unlock or close the case.**
+- `POST /api/citizen/grievances/{grievance_id}/dispute` (`multipart/form-data`) — Owner check enforced (unless `ADMINISTRATOR`). Required: `description` (or `caption`), optional `photo`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`, `citizen_id`, `citizen_name`. Runs **Investigation → Verification (Omni 30B → Decision 8B + Python checks) → Escalation**. Creates immutable `disputes` row, keeps `official_lock=true`. Returns `201`.
 
 ### Department Official Endpoints
+- All department mutation endpoints verify `assertCanAccessGrievance` when `users.department` is set (`ADMINISTRATOR` may act across all departments).
 - `POST /api/department/grievances/{grievance_id}/accept` (`JSON`: `{ "official_id": "...", "note": "..." }`) — Marks `dept_ack_status=ACCEPTED`, moves to `IN_PROGRESS`, writes `audit_logs`.
 - `POST /api/department/grievances/{grievance_id}/reject` (`JSON`: `{ "official_id": "...", "reason": "..." }`) — Requires `reason`; marks `dept_ack_status=REJECTED`, triggers **Escalation Agent** → `ESCALATED`, `needs_admin_review=true`, writes `audit_logs`.
-- `POST /api/department/grievances/{grievance_id}/progress` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, `video`, `media`, `storage_url`, `media_type`, GPS metadata. Logs `DEPT_PROGRESS` evidence & `audit_logs`.
-- `POST /api/department/grievances/{grievance_id}/completion-evidence` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, `video`, `media`, `storage_url`, `media_type`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`. Runs **Verification Agent → Decision 8B + Python checks**. Moves to `PENDING_VERIFICATION` (**never `CLOSED`**; `official_lock=true`).
-- `POST /api/department/grievances/{grievance_id}/evidence` (`multipart/form-data`) — Unified department evidence upload accepting image OR video (`photo` / `video` / `media`) OR `storage_url` (`https://...`), with optional `evidence_role` (`DEPT_COMPLETION` default or `DEPT_PROGRESS`), `media_type`, `filename`, `note`, GPS metadata. Never auto-closes (`official_lock=true`).
+- `POST /api/department/grievances/{grievance_id}/progress` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, GPS metadata. Logs `DEPT_PROGRESS` evidence & `audit_logs`.
+- `POST /api/department/grievances/{grievance_id}/completion-evidence` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`. Runs **Verification Agent → Decision 8B + Python checks**. Moves to `PENDING_VERIFICATION` (**never `CLOSED`**; `official_lock=true`).
 
 ### Authorised Official / Administrator Endpoints
 - `POST /api/admin/grievances/{grievance_id}/decision` (`JSON`):
