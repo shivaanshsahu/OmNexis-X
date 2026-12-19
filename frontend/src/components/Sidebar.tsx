@@ -20,12 +20,13 @@ import {
   Radar,
   ScrollText,
   Settings,
-  ShieldAlert,
+  ShieldCheck,
   Siren,
   UploadCloud,
   Users,
   X,
 } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 import { M3_SPRING_SPATIAL } from '../animations/variants';
 import type { AuthSession } from '../types/ui';
 import { BrandLogo } from './BrandLogo';
@@ -100,21 +101,38 @@ function SidebarContent({
   layoutId?: string;
 }) {
   const { pathname } = useLocation();
+  const { isDark } = useTheme();
   const items = getNavItemsForRole(role);
   const rootPath = role === 'CITIZEN' ? '/citizen' : role === 'DEPARTMENT_OFFICIAL' ? '/department' : '/admin';
 
   const roleBadge =
     role === 'ADMINISTRATOR'
-      ? { label: 'ADMIN HQ', color: 'text-[#00D5FF] bg-[#00D5FF]/14 border-[#00D5FF]/32' }
+      ? {
+          label: 'ADMIN HQ',
+          color: isDark
+            ? 'border-[#3B82F6]/35 bg-[#3B82F6]/14 text-[#93C5FD]'
+            : 'border-blue-200 bg-blue-50 text-blue-700',
+        }
       : role === 'DEPARTMENT_OFFICIAL'
-        ? { label: 'DEPT OPS', color: 'text-[#16D6B0] bg-[#16D6B0]/14 border-[#16D6B0]/32' }
-        : { label: 'CITIZEN', color: 'text-[#B9A2FF] bg-[#855BFF]/18 border-[#855BFF]/34' };
+        ? {
+            label: 'DEPT OPS',
+            color: isDark
+              ? 'border-teal-400/35 bg-teal-400/12 text-teal-300'
+              : 'border-teal-200 bg-teal-50 text-teal-700',
+          }
+        : {
+            label: 'CITIZEN',
+            color: isDark
+              ? 'border-indigo-400/35 bg-indigo-400/14 text-indigo-300'
+              : 'border-indigo-200 bg-indigo-50 text-indigo-700',
+          };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div
         className={cn(
-          'flex shrink-0 border-b border-white/10',
+          'flex shrink-0 border-b',
+          isDark ? 'border-white/10' : 'border-slate-200/90',
           collapsed
             ? 'flex-col items-center gap-2.5 px-2 py-3.5'
             : 'h-16 items-center justify-between gap-2 px-4',
@@ -128,7 +146,12 @@ function SidebarContent({
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="m3-glass-pill hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A8B9D6] hover:text-[#F4F7FC] active:scale-95 lg:inline-flex"
+            className={cn(
+              'hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors lg:inline-flex',
+              isDark
+                ? 'border-white/12 bg-white/[0.04] text-[#9EB0CE] hover:bg-white/10 hover:text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-900',
+            )}
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
@@ -139,18 +162,18 @@ function SidebarContent({
         <div className="px-4 pt-4 pb-1">
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-semibold tracking-wider shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.16)] backdrop-blur-md',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider',
               roleBadge.color,
             )}
           >
-            <ShieldAlert className="h-3 w-3 shrink-0" />
+            <ShieldCheck className="h-3 w-3 shrink-0" />
             {roleBadge.label}
           </span>
         </div>
       )}
 
       <nav
-        className={cn('flex-1 space-y-1 overflow-y-auto py-3', collapsed ? 'px-2.5' : 'px-3')}
+        className={cn('flex-1 space-y-0.5 overflow-y-auto py-3', collapsed ? 'px-2.5' : 'px-3')}
         aria-label="Dashboard navigation"
       >
         {items.map((item) => {
@@ -166,24 +189,39 @@ function SidebarContent({
               onClick={onNavigate}
               title={collapsed ? item.label : undefined}
               className={cn(
-                'group m3-shape-morph relative flex items-center gap-3 rounded-full text-xs font-medium transition-colors',
-                collapsed ? 'mx-auto h-10 w-10 justify-center p-0' : 'px-3.5 py-2.5',
+                'group relative flex items-center gap-3 rounded-xl text-xs font-medium transition-colors',
+                collapsed ? 'mx-auto h-10 w-10 justify-center p-0' : 'px-3 py-2.5',
                 isActive
-                  ? 'text-[#F4F7FC]'
-                  : 'text-[#A8B9D6] hover:bg-white/[0.07] hover:text-[#F4F7FC]',
+                  ? isDark
+                    ? 'text-white'
+                    : 'text-blue-700'
+                  : isDark
+                    ? 'text-[#9EB0CE] hover:bg-white/[0.06] hover:text-white'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
               )}
             >
               {isActive && (
                 <motion.span
                   layoutId={layoutId}
                   transition={M3_SPRING_SPATIAL}
-                  className="absolute inset-0 rounded-full border border-[#00D5FF]/32 bg-gradient-to-r from-[#3478F6]/28 via-[#00D5FF]/16 to-[#855BFF]/18 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.22),0_8px_22px_-12px_rgba(0,213,255,0.65)]"
+                  className={cn(
+                    'absolute inset-0 rounded-xl border',
+                    isDark
+                      ? 'border-[#3B82F6]/35 bg-[#3B82F6]/16 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'border-blue-200/80 bg-blue-50',
+                  )}
                 />
               )}
               <span
                 className={cn(
                   'relative z-10 shrink-0 transition-colors',
-                  isActive ? 'text-[#00D5FF]' : 'text-[#94A6C8] group-hover:text-[#E2EBFA]',
+                  isActive
+                    ? isDark
+                      ? 'text-[#60A5FA]'
+                      : 'text-blue-600'
+                    : isDark
+                      ? 'text-[#7F93B4] group-hover:text-[#D8E2F2]'
+                      : 'text-slate-400 group-hover:text-slate-700',
                 )}
               >
                 {item.icon}
@@ -195,9 +233,23 @@ function SidebarContent({
       </nav>
 
       {!collapsed && (
-        <div className="shrink-0 border-t border-white/10 p-3">
-          <div className="rounded-[20px] border border-white/10 bg-[#080F1F]/50 p-3.5 text-[11px] text-[#A8B9D6] backdrop-blur-md">
-            <p className="font-semibold text-[#F4F7FC]">Human Authority Red Line</p>
+        <div
+          className={cn(
+            'shrink-0 border-t p-3',
+            isDark ? 'border-white/10' : 'border-slate-200/90',
+          )}
+        >
+          <div
+            className={cn(
+              'rounded-xl border p-3 text-[11px]',
+              isDark
+                ? 'border-white/10 bg-white/[0.04] text-[#9EB0CE]'
+                : 'border-slate-200 bg-slate-50 text-slate-600',
+            )}
+          >
+            <p className={cn('font-semibold', isDark ? 'text-[#F4F7FC]' : 'text-slate-900')}>
+              Human Authority Red Line
+            </p>
             <p className="mt-0.5 leading-relaxed">
               No case closes without explicit Official Approval.
             </p>
@@ -215,13 +267,20 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  const { isDark } = useTheme();
+
   return (
     <>
-      {/* Desktop Floating Collapsible Sidebar Rail */}
+      {/* Desktop Collapsible Sidebar Rail */}
       <motion.aside
-        animate={{ width: collapsed ? 80 : 260 }}
+        animate={{ width: collapsed ? 72 : 252 }}
         transition={M3_SPRING_SPATIAL}
-        className="m3-glass-elevated sticky top-3 m-3 mr-0 hidden h-[calc(100vh-24px)] shrink-0 overflow-hidden rounded-[28px] border border-white/14 lg:flex lg:flex-col"
+        className={cn(
+          'sticky top-0 z-30 hidden h-screen shrink-0 overflow-hidden border-r transition-colors duration-200 lg:flex lg:flex-col',
+          isDark
+            ? 'border-white/10 bg-[#0B1528]/95'
+            : 'border-slate-200/90 bg-white/95',
+        )}
       >
         <SidebarContent
           role={role}
@@ -241,22 +300,35 @@ export function Sidebar({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               onClick={onCloseMobile}
-              className="absolute inset-0 bg-[#040814]/82 backdrop-blur-md"
+              className={cn(
+                'absolute inset-0 backdrop-blur-xs',
+                isDark ? 'bg-[#040814]/75' : 'bg-slate-900/40',
+              )}
             />
             <motion.aside
-              initial={{ x: '-105%', opacity: 0.9 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: '-105%', opacity: 0.85 }}
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
               transition={M3_SPRING_SPATIAL}
-              className="relative z-10 m-2 flex h-[calc(100%-16px)] w-[min(18rem,calc(100vw-24px))] flex-col overflow-hidden rounded-[28px] border border-white/16 bg-[#0A1328]/94 shadow-[0_24px_60px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
+              className={cn(
+                'relative z-10 flex h-full w-[min(18rem,calc(100vw-2rem))] flex-col overflow-hidden border-r shadow-2xl',
+                isDark
+                  ? 'border-white/12 bg-[#0B1528]'
+                  : 'border-slate-200 bg-white',
+              )}
             >
               <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close navigation menu"
-                className="m3-glass-pill absolute top-3.5 right-3.5 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/14 bg-white/[0.06] text-[#C6D3EA] transition hover:bg-white/12 hover:text-white"
+                className={cn(
+                  'absolute top-3.5 right-3.5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors',
+                  isDark
+                    ? 'border-white/12 bg-white/[0.06] text-[#C6D3EA] hover:bg-white/12 hover:text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                )}
               >
-                <X className="h-4.5 w-4.5" />
+                <X className="h-4 w-4" />
               </button>
               <SidebarContent
                 role={role}

@@ -20,9 +20,35 @@ def _is_real_key(value: str | None) -> bool:
     if not stripped:
         return False
     lowered = stripped.lower()
-    if any(p in lowered for p in ("your-key", "your-olostep", "nvapi-key1", "nvapi-key2", "replace-with")):
+    if any(
+        p in lowered
+        for p in (
+            "your-key",
+            "your-olostep",
+            "nvapi-key1",
+            "nvapi-key2",
+            "replace-with",
+            "your-firebase",
+            "your-messaging",
+            "your-admin",
+            "placeholder",
+        )
+    ):
         return False
     return True
+
+
+def _resolve_optional_path(raw: str | None) -> Path | None:
+    if not raw or not raw.strip():
+        return None
+    candidate = Path(raw.strip())
+    if candidate.is_absolute():
+        return candidate
+    for base in (ROOT_DIR, BACKEND_DIR):
+        resolved = (base / candidate).resolve()
+        if resolved.exists():
+            return resolved
+    return (ROOT_DIR / candidate).resolve()
 
 
 def mask_key(label: str, key: str | None) -> str:
@@ -52,6 +78,7 @@ class Settings:
                 "http://localhost:4173",
                 "http://127.0.0.1:5173",
                 "http://127.0.0.1:4173",
+                "https://civicresolve-drab.vercel.app",
             ]
         )
     )
@@ -102,6 +129,62 @@ class Settings:
         if not self.UPLOADS_DIR.is_absolute():
             self.UPLOADS_DIR = (BACKEND_DIR / self.UPLOADS_DIR).resolve()
         self.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def db_backend(self) -> str:
+        return os.getenv("DB_BACKEND", "sqlite").strip().lower() or "sqlite"
+
+    @property
+    def firebase_project_id(self) -> str:
+        return os.getenv("FIREBASE_PROJECT_ID", "").strip()
+
+    @property
+    def firebase_storage_bucket(self) -> str:
+        return os.getenv("FIREBASE_STORAGE_BUCKET", "").strip()
+
+    @property
+    def firebase_credentials_path(self) -> Path | None:
+        return _resolve_optional_path(os.getenv("FIREBASE_CREDENTIALS_PATH"))
+
+    @property
+    def firebase_mirror_on_sqlite(self) -> bool:
+        return os.getenv("FIREBASE_MIRROR_ON_SQLITE", "false").strip().lower() in ("1", "true", "yes", "on")
+
+    @property
+    def storage_backend(self) -> str:
+        raw = os.getenv("STORAGE_BACKEND", "").strip().lower()
+        if raw in ("local", "vercel_blob", "firebase"):
+            return raw
+        return "firebase" if self.db_backend == "firebase" else "local"
+
+    @property
+    def blob_read_write_token(self) -> str | None:
+        raw = os.getenv("BLOB_READ_WRITE_TOKEN", "").strip()
+        return raw if _is_real_key(raw) else None
+
+    @property
+    def vercel_blob_store_url(self) -> str:
+        return os.getenv("VERCEL_BLOB_STORE_URL", "").strip().rstrip("/")
+
+    @property
+    def vercel_project_url(self) -> str:
+        return os.getenv("VERCEL_PROJECT_URL", "").strip().rstrip("/")
+
+    @property
+    def max_image_upload_mb(self) -> int:
+        raw = os.getenv("MAX_IMAGE_UPLOAD_MB", "10").strip()
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            return 10
+
+    @property
+    def max_video_upload_mb(self) -> int:
+        raw = os.getenv("MAX_VIDEO_UPLOAD_MB", "50").strip()
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            return 50
 
     @property
     def pool_keys(self) -> List[str]:

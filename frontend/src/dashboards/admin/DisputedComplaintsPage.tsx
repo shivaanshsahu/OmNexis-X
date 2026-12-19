@@ -6,7 +6,6 @@ import { fetchAllDisputes } from '../../services/civicService';
 import type { Dispute } from '../../types/contract';
 import { formatDateTime } from '../../utils/format';
 import { EmptyState } from '../../components/EmptyState';
-import { DemoDataBadge } from '../../components/DemoDataBadge';
 
 export function DisputedComplaintsPage() {
   const { dataVersion } = useDataSource();

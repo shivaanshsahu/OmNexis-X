@@ -126,6 +126,16 @@ if defined UV_EXE (
     if not errorlevel 1 goto :verify_py_deps
     echo [WARN] uv pip install failed; falling back to venv pip...
 )
+"%VENV_PY%" -m pip --version >nul 2>&1
+if errorlevel 1 (
+    echo [WARN] pip in backend\.venv is missing or corrupted. Repairing with ensurepip...
+    for /d %%D in ("%VENV_DIR%\Lib\site-packages\pip*") do rmdir /S /Q "%%D" >nul 2>&1
+    "%VENV_PY%" -m ensurepip --upgrade
+    if errorlevel 1 (
+        echo [ERROR] Failed to repair pip in backend\.venv. Delete backend\.venv and retry.
+        goto :fail
+    )
+)
 "%VENV_PY%" -m pip install -r "%BACKEND_DIR%\requirements.txt"
 if errorlevel 1 (
     echo [ERROR] Failed to install backend Python dependencies.

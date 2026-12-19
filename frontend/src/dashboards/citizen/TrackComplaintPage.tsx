@@ -8,10 +8,12 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { OfficialLockBanner } from '../../components/OfficialLockBanner';
 import { EvidenceCompare } from '../../components/EvidenceCompare';
 import { LoadingState } from '../../components/LoadingState';
-import { DemoDataBadge } from '../../components/DemoDataBadge';
+import { useDataSource } from '../../context/DataSourceContext';
+import { ConnectionStatusBadge } from '../../components/ConnectionStatusBadge';
 
 export function TrackComplaintPage() {
   const { id } = useParams<{ id?: string }>();
+  const { backendOnline } = useDataSource();
   const { grievances, loading: listLoading } = useGrievances();
   const [selectedId, setSelectedId] = useState<string | undefined>(id);
 
@@ -20,7 +22,7 @@ export function TrackComplaintPage() {
     else if (!selectedId && grievances.length > 0) setSelectedId(grievances[0].id);
   }, [id, grievances, selectedId]);
 
-  const { detail, loading: detailLoading, isDemoData } = useGrievanceDetail(selectedId);
+  const { detail, loading: detailLoading } = useGrievanceDetail(selectedId);
 
   if (listLoading) return <LoadingState variant="detail" />;
 
@@ -62,7 +64,7 @@ export function TrackComplaintPage() {
             <div className="glass-panel rounded-2xl p-6">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h2 className="font-display text-xl font-bold text-[#F4F7FC]">{detail.grievance.title}</h2>
-                {isDemoData && <DemoDataBadge />}
+                <ConnectionStatusBadge online={backendOnline} />
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[#C6D3EA]">
                 {detail.grievance.current_conclusion}
@@ -95,7 +97,7 @@ export function TrackComplaintPage() {
               <h3 className="mb-3 font-display text-sm font-semibold text-[#F4F7FC]">
                 Submitted Evidence ({detail.evidence_uploads.length})
               </h3>
-              <EvidenceCompare evidence={detail.evidence_uploads} isDemoData={isDemoData} />
+              <EvidenceCompare evidence={detail.evidence_uploads} />
             </div>
           </div>
         </div>

@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAllowedImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024;
+    }
+
+    function isAllowedVideo() {
+      return request.resource.contentType.matches('video/(mp4|webm|quicktime|x-matroska|x-m4v)')
+        && request.resource.size > 0
+        && request.resource.size <= 50 * 1024 * 1024;
+    }
+
+    function isAllowedMedia() {
+      return isAllowedImage() || isAllowedVideo();
+    }
+
+    match /grievances/{grievanceId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isAllowedMedia();
+      allow delete: if false;
+    }
+
+    match /evidence/{grievanceId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isAllowedMedia();
+      allow delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

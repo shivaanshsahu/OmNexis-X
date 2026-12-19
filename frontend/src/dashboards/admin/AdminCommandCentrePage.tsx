@@ -32,11 +32,14 @@ import { DataChart } from '../../components/DataChart';
 import { StatusBadge } from '../../components/StatusBadge';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
-import { DemoDataBadge, LiveApiBadge } from '../../components/DemoDataBadge';
+import {
+  ConnectionStatusBadge,
+  FirebaseStatusBadge,
+} from '../../components/ConnectionStatusBadge';
 
 export function AdminCommandCentrePage() {
-  const { health, dataVersion } = useDataSource();
-  const { grievances, loading, error, isDemoData, reload } = useGrievances();
+  const { backendOnline, health, dataVersion } = useDataSource();
+  const { grievances, loading, error, reload } = useGrievances();
   const [traces, setTraces] = useState<AgentTrace[]>([]);
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [showHeatmap, setShowHeatmap] = useState(true);
@@ -78,7 +81,13 @@ export function AdminCommandCentrePage() {
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#F4F7FC] sm:text-3xl">
               CIVIX AI Command Centre
             </h1>
-            {isDemoData ? <DemoDataBadge /> : <LiveApiBadge />}
+            <ConnectionStatusBadge online={backendOnline} />
+            <FirebaseStatusBadge configured={Boolean(health?.firebase_configured)} />
+            {health?.db_backend && (
+              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] uppercase">
+                DB: {health.db_backend}
+              </span>
+            )}
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-[#B4C4E2] sm:text-[13px]">
             Unified oversight for grievances, geographic risk hotspots, multi-agent telemetry, and Authorised Official Approval gates.
@@ -132,7 +141,7 @@ export function AdminCommandCentrePage() {
                 Geographic Grievance & Density Map
               </h2>
               <p className="text-[11px] text-[#A8B8D8]">
-                Hover or click markers to inspect road-side metadata, status, and North/South school corridor check.
+                Hover or click markers to inspect road-side metadata, status, and opposite-side corridor checks.
               </p>
             </div>
             <motion.button
@@ -213,7 +222,7 @@ export function AdminCommandCentrePage() {
       </div>
 
       {/* Dedicated 6-Agent Monitor */}
-      <AgentMonitor traces={traces} health={health} isDemoData={isDemoData} />
+      <AgentMonitor traces={traces} health={health} />
 
       {/* Charts Row */}
       <div className="grid gap-6 lg:grid-cols-12">
@@ -229,7 +238,6 @@ export function AdminCommandCentrePage() {
             { key: 'active', name: 'Active', color: '#3478F6' },
             { key: 'disputed', name: 'Disputed', color: '#FF5B6E' },
           ]}
-          isDemoData={isDemoData}
         />
         <DataChart
           className="lg:col-span-4"
@@ -237,7 +245,6 @@ export function AdminCommandCentrePage() {
           subtitle="Share across grievance types"
           type="donut"
           data={catData}
-          isDemoData={isDemoData}
         />
         <DataChart
           className="lg:col-span-3"
@@ -247,7 +254,6 @@ export function AdminCommandCentrePage() {
           xKey="name"
           valueKey="count"
           data={priorityData}
-          isDemoData={isDemoData}
         />
       </div>
 

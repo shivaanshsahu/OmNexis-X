@@ -3,8 +3,11 @@ import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { M3_SPRING_EFFECTS, M3_SPRING_SPATIAL } from '../animations/variants';
+import { useTheme } from '../context/ThemeContext';
+import { M3_SPRING_SPATIAL } from '../animations/variants';
 import { BrandLogo } from './BrandLogo';
+import { ThemeToggle } from './ThemeToggle';
+import { cn } from '../utils/cn';
 
 const PUBLIC_LINKS = [
   { label: 'Home', to: '/' },
@@ -16,6 +19,7 @@ const PUBLIC_LINKS = [
 export function PublicNavbar() {
   const { pathname } = useLocation();
   const { session } = useAuth();
+  const { isDark } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const dashboardHref = session
@@ -27,123 +31,171 @@ export function PublicNavbar() {
     : '/login';
 
   return (
-    <header className="pointer-events-none sticky top-0 z-50 px-3 pt-3 sm:px-6 lg:px-8">
-      <div className="pointer-events-auto mx-auto max-w-7xl">
-        <div className="m3-glass-elevated m3-shape-morph flex h-16 items-center justify-between gap-4 rounded-[28px] border border-white/15 px-4 sm:px-5 md:h-[62px] md:rounded-full lg:px-6">
-          <Link to="/" className="shrink-0">
-            <BrandLogo />
-          </Link>
+    <header
+      className={cn(
+        'sticky top-0 z-50 border-b backdrop-blur-md transition-colors duration-200',
+        isDark
+          ? 'border-white/10 bg-[#080F1F]/84'
+          : 'border-slate-200/90 bg-white/88 shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
+      )}
+    >
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link to="/" onClick={() => setMobileOpen(false)} className="shrink-0">
+          <BrandLogo />
+        </Link>
 
-          <nav
-            className="hidden items-center gap-1 rounded-full border border-white/10 bg-[#080F1F]/35 p-1 backdrop-blur-md md:flex"
-            aria-label="Primary navigation"
-          >
-            {PUBLIC_LINKS.map((link) => {
-              const active = pathname === link.to;
-              return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className={`relative rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'text-[#F4F7FC]'
-                      : 'text-[#C6D3EA] hover:bg-white/[0.07] hover:text-[#F4F7FC]'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="publicNavActivePill"
-                      transition={M3_SPRING_SPATIAL}
-                      className="absolute inset-0 rounded-full border border-[#00D5FF]/35 bg-gradient-to-r from-[#3478F6]/30 via-[#00D5FF]/18 to-[#855BFF]/24 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.22),0_6px_18px_-8px_rgba(0,213,255,0.55)]"
-                    />
-                  )}
-                  <span className="relative z-10">{link.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="hidden items-center gap-2 md:flex">
-            <Link
-              to="/login"
-              className="m3-glass-pill rounded-full border border-white/15 px-4 py-2 text-xs font-medium text-[#E2EBFA] transition hover:border-white/30 hover:text-white"
-            >
-              Login
-            </Link>
-            <motion.div
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              transition={M3_SPRING_EFFECTS}
-            >
+        <nav
+          className={cn(
+            'hidden items-center gap-1 rounded-xl border p-1 md:flex',
+            isDark
+              ? 'border-white/10 bg-[#0F1B33]/70'
+              : 'border-slate-200/80 bg-slate-100/75',
+          )}
+          aria-label="Primary navigation"
+        >
+          {PUBLIC_LINKS.map((link) => {
+            const active = pathname === link.to;
+            return (
               <Link
-                to={session ? dashboardHref : '/register'}
-                className="btn-gradient-primary inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold text-white"
+                key={link.to}
+                to={link.to}
+                className={cn(
+                  'relative rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors',
+                  active
+                    ? isDark
+                      ? 'text-white'
+                      : 'text-blue-700'
+                    : isDark
+                      ? 'text-[#B4C3DC] hover:text-white'
+                      : 'text-slate-600 hover:text-slate-900',
+                )}
               >
-                {session ? 'Open Dashboard' : 'Get Started'}
-                <ArrowRight className="h-3.5 w-3.5" />
+                {active && (
+                  <motion.span
+                    layoutId="publicNavActivePill"
+                    transition={M3_SPRING_SPATIAL}
+                    className={cn(
+                      'absolute inset-0 rounded-lg border',
+                      isDark
+                        ? 'border-[#3B82F6]/40 bg-[#3B82F6]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+                        : 'border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)]',
+                    )}
+                  />
+                )}
+                <span className="relative z-10">{link.label}</span>
               </Link>
-            </motion.div>
-          </div>
+            );
+          })}
+        </nav>
 
+        <div className="hidden items-center gap-2.5 md:flex">
+          <ThemeToggle />
+          <Link
+            to="/login"
+            className={cn(
+              'rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors',
+              isDark
+                ? 'border-white/15 bg-white/[0.03] text-[#E2EBFA] hover:border-white/25 hover:bg-white/[0.08] hover:text-white'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+            )}
+          >
+            Login
+          </Link>
+          <Link
+            to={session ? dashboardHref : '/register'}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1E40AF] active:scale-[0.99]"
+          >
+            {session ? 'Open Dashboard' : 'Get Started'}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle compact />
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label="Toggle menu"
             aria-expanded={mobileOpen}
-            className="m3-glass-pill inline-flex h-10 w-10 items-center justify-center rounded-full text-[#C6D3EA] hover:text-white active:scale-95 md:hidden"
+            className={cn(
+              'inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors',
+              isDark
+                ? 'border-white/15 bg-white/[0.04] text-[#D8E2F2] hover:bg-white/10 hover:text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900',
+            )}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
-
-        <AnimatePresence>
-          {mobileOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.98 }}
-              transition={M3_SPRING_SPATIAL}
-              className="m3-glass-elevated mt-2.5 overflow-hidden rounded-[28px] border border-white/16 shadow-[0_24px_56px_-18px_rgba(2,8,22,0.92)] md:hidden"
-            >
-              <div className="space-y-1.5 p-3.5">
-                {PUBLIC_LINKS.map((l) => {
-                  const active = pathname === l.to;
-                  return (
-                    <Link
-                      key={l.to}
-                      to={l.to}
-                      onClick={() => setMobileOpen(false)}
-                      className={`block rounded-full px-4 py-2.5 text-sm font-medium transition ${
-                        active
-                          ? 'border border-[#00D5FF]/32 bg-gradient-to-r from-[#3478F6]/28 to-[#00D5FF]/15 text-[#F4F7FC] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-                          : 'text-[#C6D3EA] hover:bg-white/[0.08] hover:text-white'
-                      }`}
-                    >
-                      {l.label}
-                    </Link>
-                  );
-                })}
-                <div className="mt-3 flex flex-col gap-2 border-t border-white/12 pt-3">
-                  <Link
-                    to="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className="m3-glass-pill rounded-full border border-white/18 px-4 py-2.5 text-center text-sm font-medium text-white transition hover:border-white/32"
-                  >
-                    Login
-                  </Link>
-                  <Link
-                    to={session ? dashboardHref : '/register'}
-                    onClick={() => setMobileOpen(false)}
-                    className="btn-gradient-primary rounded-full px-4 py-2.5 text-center text-sm font-semibold text-white"
-                  >
-                    {session ? 'Open Dashboard' : 'Citizen Registration'}
-                  </Link>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(
+              'overflow-hidden border-t md:hidden',
+              isDark
+                ? 'border-white/10 bg-[#0B1528]/98'
+                : 'border-slate-200 bg-white/98',
+            )}
+          >
+            <div className="space-y-1 px-4 py-3.5">
+              {PUBLIC_LINKS.map((l) => {
+                const active = pathname === l.to;
+                return (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      'block rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors',
+                      active
+                        ? isDark
+                          ? 'bg-[#3B82F6]/18 text-white'
+                          : 'bg-blue-50 text-blue-700'
+                        : isDark
+                          ? 'text-[#C6D3EA] hover:bg-white/[0.06] hover:text-white'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
+                    )}
+                  >
+                    {l.label}
+                  </Link>
+                );
+              })}
+              <div
+                className={cn(
+                  'mt-3 flex flex-col gap-2 border-t pt-3',
+                  isDark ? 'border-white/10' : 'border-slate-200',
+                )}
+              >
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    'rounded-lg border px-4 py-2.5 text-center text-sm font-medium transition-colors',
+                    isDark
+                      ? 'border-white/15 text-white hover:bg-white/[0.08]'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50',
+                  )}
+                >
+                  Login
+                </Link>
+                <Link
+                  to={session ? dashboardHref : '/register'}
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+                >
+                  {session ? 'Open Dashboard' : 'Citizen Registration'}
+                </Link>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

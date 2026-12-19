@@ -18,7 +18,7 @@ export function AnalyticsReportsPage() {
   const [department, setDepartment] = useState<Department | ''>('');
   const [category, setCategory] = useState('');
   const [days, setDays] = useState(14);
-  const { grievances, loading, isDemoData } = useGrievances({ department });
+  const { grievances, loading } = useGrievances({ department });
 
   const filtered = category ? grievances.filter((g) => g.category === category) : grievances;
 
@@ -77,7 +77,6 @@ export function AnalyticsReportsPage() {
             { key: 'submitted', name: 'Submitted', color: '#00D5FF' },
             { key: 'disputed', name: 'Disputed', color: '#FF5B6E' },
           ]}
-          isDemoData={isDemoData}
         />
         <DataChart
           title="Verified Resolution Trend"
@@ -89,7 +88,6 @@ export function AnalyticsReportsPage() {
             { key: 'submitted', name: 'Intake', color: '#855BFF' },
             { key: 'resolved', name: 'Officially Closed', color: '#22C98B' },
           ]}
-          isDemoData={isDemoData}
         />
         <DataChart
           title="Department Performance"
@@ -101,11 +99,10 @@ export function AnalyticsReportsPage() {
             { key: 'active', name: 'Active', color: '#3478F6' },
             { key: 'disputed', name: 'Disputed', color: '#FF5B6E' },
           ]}
-          isDemoData={isDemoData}
         />
         <div className="grid gap-6 sm:grid-cols-2">
-          <DataChart title="Categories" type="donut" data={catData} isDemoData={isDemoData} />
-          <DataChart title="Priorities" type="bar" xKey="name" valueKey="count" data={priorityData} isDemoData={isDemoData} />
+          <DataChart title="Categories" type="donut" data={catData} />
+          <DataChart title="Priorities" type="bar" xKey="name" valueKey="count" data={priorityData} />
         </div>
       </div>
     </div>

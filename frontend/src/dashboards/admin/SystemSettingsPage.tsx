@@ -1,7 +1,11 @@
 import { RefreshCw, Server, KeyRound } from 'lucide-react';
 import { useDataSource } from '../../context/DataSourceContext';
 import { API_BASE_URL } from '../../services/config';
-import { LiveApiBadge, DemoDataBadge } from '../../components/DemoDataBadge';
+import { isFirebaseConfigured } from '../../services/firebase';
+import {
+  ConnectionStatusBadge,
+  FirebaseStatusBadge,
+} from '../../components/ConnectionStatusBadge';
 
 export function SystemSettingsPage() {
   const { backendOnline, checkingHealth, health, lastError, refreshHealth } = useDataSource();
@@ -15,7 +19,10 @@ export function SystemSettingsPage() {
             Live FastAPI health status, database dialect, zero-secret key pool readiness, and active NVIDIA NIM model registry.
           </p>
         </div>
-        {backendOnline ? <LiveApiBadge /> : <DemoDataBadge label="OFFLINE" />}
+        <div className="flex flex-wrap items-center gap-2">
+          <ConnectionStatusBadge online={backendOnline} />
+          <FirebaseStatusBadge configured={Boolean(health?.firebase_configured ?? isFirebaseConfigured)} />
+        </div>
       </div>
 
       <div className="m3-glass rounded-[28px] p-6 space-y-4">
@@ -51,8 +58,25 @@ export function SystemSettingsPage() {
         {health ? (
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl bg-[#080F1F]/65 p-4 text-xs space-y-1.5">
-              <p className="font-mono text-[10px] text-[#94A6C8] uppercase">Database Dialect</p>
-              <p className="font-mono font-semibold text-[#4CE1FF]">{health.database_dialect}</p>
+              <p className="font-mono text-[10px] text-[#94A6C8] uppercase">Active Database Backend</p>
+              <p className="font-mono font-semibold text-[#4CE1FF]">
+                {health.db_backend ?? health.database_dialect} ({health.database_dialect})
+              </p>
+              <p className="mt-2 font-mono text-[10px] text-[#94A6C8] uppercase">Firebase & Media Limits</p>
+              <p className="font-mono text-[11px] text-[#C6D3EA]">
+                Backend Firebase:{' '}
+                <strong className={health.firebase_configured ? 'text-[#22C98B]' : 'text-[#FFB547]'}>
+                  {String(Boolean(health.firebase_configured))}
+                </strong>
+                {' · '}Client SDK:{' '}
+                <strong className={isFirebaseConfigured ? 'text-[#22C98B]' : 'text-[#FFB547]'}>
+                  {String(isFirebaseConfigured)}
+                </strong>
+              </p>
+              <p className="font-mono text-[11px] text-[#C6D3EA]">
+                Max Image: <strong>{health.max_image_upload_mb ?? 10} MB</strong> · Max Video:{' '}
+                <strong>{health.max_video_upload_mb ?? 50} MB</strong>
+              </p>
               <p className="mt-3 font-mono text-[10px] text-[#94A6C8] uppercase flex items-center gap-1">
                 <KeyRound className="h-3 w-3" /> Key Pool Readiness (Booleans Only)
               </p>

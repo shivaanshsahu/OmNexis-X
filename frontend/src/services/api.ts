@@ -32,6 +32,13 @@ export interface AuthResponse {
   user: ApiUser;
 }
 
+export interface FirebaseMediaItem {
+  url: string;
+  media_type: string;
+  filename: string;
+  size_bytes: number;
+}
+
 function getAuthHeader(): Record<string, string> {
   try {
     const token = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
@@ -137,6 +144,14 @@ export const apiClient = {
     username?: string;
     phone?: string;
     ward?: string;
+    state?: string;
+    district?: string;
+    city?: string;
+    municipal_authority?: string;
+    ward_number?: string;
+    ward_name?: string;
+    residential_address?: string;
+    pin_code?: string;
   }): Promise<AuthResponse> {
     return request<AuthResponse>('/auth/register', {
       method: 'POST',
@@ -145,8 +160,49 @@ export const apiClient = {
     });
   },
 
+  firebaseSync(payload: {
+    id_token: string;
+    full_name?: string;
+    phone?: string;
+    ward?: string;
+    state?: string;
+    district?: string;
+    city?: string;
+    municipal_authority?: string;
+    ward_number?: string;
+    ward_name?: string;
+    residential_address?: string;
+    pin_code?: string;
+  }): Promise<AuthResponse> {
+    return request<AuthResponse>('/auth/firebase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
   me(): Promise<{ user: ApiUser }> {
     return request<{ user: ApiUser }>('/auth/me', { method: 'GET' });
+  },
+
+  updateMe(payload: {
+    full_name?: string;
+    phone?: string;
+    ward?: string;
+    state?: string;
+    district?: string;
+    city?: string;
+    municipal_authority?: string;
+    ward_number?: string;
+    ward_name?: string;
+    residential_address?: string;
+    pin_code?: string;
+  }): Promise<{ user: ApiUser }> {
+    return request<{ user: ApiUser }>('/auth/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
   },
 
   // Notifications
@@ -229,7 +285,19 @@ export const apiClient = {
   },
 
   createCitizenGrievance(formData: FormData): Promise<GrievanceDetailResponse> {
-    return request('/citizen/grievances', { method: 'POST', body: formData }, 60000);
+    return request('/citizen/grievances', { method: 'POST', body: formData }, 90000);
+  },
+
+  submitGrievance(formData: FormData): Promise<GrievanceDetailResponse> {
+    return request('/citizen/grievances', { method: 'POST', body: formData }, 90000);
+  },
+
+  uploadEvidence(grievanceId: string, formData: FormData): Promise<GrievanceDetailResponse> {
+    return request(
+      `/department/grievances/${encodeURIComponent(grievanceId)}/evidence`,
+      { method: 'POST', body: formData },
+      90000,
+    );
   },
 
   citizenConfirm(grievanceId: string, payload: { citizen_id?: string; note: string }): Promise<GrievanceDetailResponse> {
@@ -282,7 +350,7 @@ export const apiClient = {
     return request(
       `/department/grievances/${encodeURIComponent(grievanceId)}/completion-evidence`,
       { method: 'POST', body: formData },
-      60000,
+      90000,
     );
   },
 

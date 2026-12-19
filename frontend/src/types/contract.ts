@@ -1,4 +1,4 @@
-// Exact alignment with root CONTRACT.md (CivicResolve GOV-01)
+// TypeScript contract aligned with backend CONTRACT.md schema and API responses
 
 export type GrievanceStatus =
   | 'OPEN'
@@ -94,6 +94,12 @@ export interface ApiErrorEnvelope {
 export interface HealthResponse {
   status: string;
   database_dialect: string;
+  db_backend?: string;
+  storage_backend?: string;
+  vercel_blob_configured?: boolean;
+  firebase_configured?: boolean;
+  max_image_upload_mb?: number;
+  max_video_upload_mb?: number;
   nvidia_keys_configured: {
     intake: boolean;
     retrieval: boolean;
@@ -167,6 +173,8 @@ export interface EvidenceUpload {
   uploader_name: string;
   uploader_role: ActorRole;
   file_path: string;
+  storage_url?: string | null;
+  media_type?: string | null;
   mime_type: string;
   caption: string;
   latitude: number | null;

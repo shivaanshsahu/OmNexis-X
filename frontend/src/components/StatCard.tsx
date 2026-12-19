@@ -79,14 +79,14 @@ export function StatCard({
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-[#B4C4E2]">{label}</p>
-          <div className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F4F7FC]">
+          <p className="text-xs font-medium tracking-wide text-[var(--ink-muted)]">{label}</p>
+          <div className="mt-2 font-display text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
             <CountUpNumber value={value} decimals={decimals} prefix={prefix} suffix={suffix} />
           </div>
         </div>
         <div
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.22)] transition-transform duration-300 group-hover:scale-105"
-          style={{ backgroundColor: `${accent}1F`, color: accent }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] transition-transform duration-300 group-hover:scale-105"
+          style={{ backgroundColor: `${accent}18`, color: accent }}
         >
           {icon}
         </div>
@@ -99,8 +99,8 @@ export function StatCard({
               className={cn(
                 'inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold',
                 deltaPositive
-                  ? 'border-[#22C98B]/30 bg-[#22C98B]/14 text-[#52DBA7]'
-                  : 'border-[#FF5B6E]/30 bg-[#FF5B6E]/14 text-[#FF8C9A]',
+                  ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-[#52DBA7]'
+                  : 'border-rose-500/30 bg-rose-500/12 text-rose-700 dark:text-[#FF8C9A]',
               )}
             >
               {deltaPositive ? (
@@ -111,7 +111,7 @@ export function StatCard({
               {delta}
             </span>
           )}
-          {subtitle && <p className="mt-1 truncate text-[11px] text-[#94A6C8]">{subtitle}</p>}
+          {subtitle && <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">{subtitle}</p>}
         </div>
 
         {sparkline && sparkline.length > 1 && (

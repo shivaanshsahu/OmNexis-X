@@ -1,0 +1,197 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return isSignedIn() && request.auth.token.role != null
+        ? request.auth.token.role
+        : 'CITIZEN';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        role() == 'ADMINISTRATOR'
+        || exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
+      );
+    }
+
+    function isOfficial() {
+      return isSignedIn() && role() == 'DEPARTMENT_OFFICIAL';
+    }
+
+    function isOfficialOrAdmin() {
+      return isOfficial() || isAdmin();
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidIndianMobile(val) {
+      return val is string && val.matches('^(\\+91[-\\s]?)?[6-9][0-9]{9}$');
+    }
+
+    function isValidPinCode(val) {
+      return val is string && val.matches('^[1-9][0-9]{5}$');
+    }
+
+    function hasValidCitizenProfile(data, citizenId) {
+      return data.citizen_id == citizenId
+        && data.full_name is string && data.full_name.size() >= 2 && data.full_name.size() <= 120
+        && data.email is string && data.email.size() >= 4 && data.email.size() <= 160
+        && (!('mobile_number' in data) || data.mobile_number == null || data.mobile_number == '' || isValidIndianMobile(data.mobile_number))
+        && (!('pin_code' in data) || data.pin_code == null || data.pin_code == '' || isValidPinCode(data.pin_code))
+        && (!('role' in data) || data.role == 'CITIZEN');
+    }
+
+    function hasValidGrievanceFields(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'category', 'latitude', 'longitude', 'status', 'official_lock'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 200
+        && data.description is string && data.description.size() >= 5
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && data.official_lock is bool;
+    }
+
+    // Citizens private profile collection: each citizen accesses ONLY their own document
+    match /citizens/{citizenId} {
+      allow read: if isOwner(citizenId) || isAdmin();
+      allow create: if isOwner(citizenId)
+        && hasValidCitizenProfile(request.resource.data, citizenId);
+      allow update: if isOwner(citizenId)
+        && hasValidCitizenProfile(request.resource.data, citizenId)
+        && request.resource.data.citizen_id == resource.data.citizen_id
+        && (!('role' in request.resource.data) || request.resource.data.role == 'CITIZEN')
+        && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at);
+      allow delete: if isAdmin();
+    }
+
+    // Admin users registry (server / admin SDK managed)
+    match /admin_users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Canonical users collection (RBAC profiles — no privilege escalation from client)
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'CITIZEN'
+        && request.resource.data.id == userId;
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+      );
+      allow delete: if false;
+    }
+
+    // Public read-only reference collections (populated via verified sources / Admin SDK)
+    match /departments/{deptId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /wards/{wardId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Complaints / grievances
+    match /grievances/{grievanceId} {
+      allow read: if isSignedIn()
+        && (isOfficialOrAdmin() || resource.data.citizen_id == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && hasValidGrievanceFields(request.resource.data)
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.official_lock == true
+        && (!('citizen_id' in request.resource.data) || request.resource.data.citizen_id == request.auth.uid);
+
+      // Mandatory Red Line: only ADMINISTRATOR may transition status to CLOSED or unlock official_lock
+      allow update: if isAdmin()
+        || (
+          isOfficial()
+          && request.resource.data.status != 'CLOSED'
+          && request.resource.data.official_lock == true
+        );
+
+      allow delete: if false;
+    }
+
+    // Complaint status timeline (append-only from officials/admin SDK)
+    match /complaint_status/{statusId} {
+      allow read: if isSignedIn();
+      allow create: if isOfficialOrAdmin()
+        && request.resource.data.status != 'CLOSED';
+      allow update, delete: if false;
+    }
+
+    // Evidence uploads (append-only from clients)
+    match /evidence_uploads/{evidenceId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.grievance_id is string
+        && request.resource.data.role in [
+          'RESIDENT_INITIAL',
+          'DEPT_PROGRESS',
+          'DEPT_COMPLETION',
+          'RESIDENT_DISPUTE',
+          'OFFICIAL_INSPECTION'
+        ]
+        && (
+          !('storage_url' in request.resource.data)
+          || request.resource.data.storage_url == null
+          || request.resource.data.storage_url.matches('^https://.*')
+        );
+      allow update, delete: if false;
+    }
+
+    // Immutable history: disputes
+    match /disputes/{disputeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.grievance_id is string
+        && request.resource.data.summary is string;
+      allow update: if isAdmin()
+        && request.resource.data.grievance_id == resource.data.grievance_id
+        && request.resource.data.summary == resource.data.summary;
+      allow delete: if false;
+    }
+
+    // Immutable AI telemetry: written by FastAPI Admin SDK only
+    match /agent_traces/{traceId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Immutable ledger: written by FastAPI Admin SDK only
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.recipient_user_id == request.auth.uid)
+        || (isSignedIn() && resource.data.recipient_role == role());
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && (resource.data.recipient_user_id == request.auth.uid || isAdmin());
+      allow create, delete: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

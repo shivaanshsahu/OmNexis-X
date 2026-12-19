@@ -9,10 +9,10 @@ export function PublicLayout() {
   const { pathname } = useLocation();
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200">
       <AmbientBackdrop dense />
       <PublicNavbar />
-      <main className="flex-1">
+      <main className="relative z-10 flex-1">
         <AnimatePresence mode="wait">
           <motion.div
             key={pathname}

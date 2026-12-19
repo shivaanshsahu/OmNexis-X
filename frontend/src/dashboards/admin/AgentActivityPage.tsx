@@ -6,10 +6,9 @@ import { fetchAllTraces } from '../../services/civicService';
 import type { AgentTrace } from '../../types/contract';
 import { formatDateTime } from '../../utils/format';
 import { AgentArchitectureGraph } from '../../components/AgentArchitectureGraph';
-import { DemoDataBadge } from '../../components/DemoDataBadge';
 
 export function AgentActivityPage() {
-  const { health, dataVersion } = useDataSource();
+  const { backendOnline, health, dataVersion } = useDataSource();
   const [traces, setTraces] = useState<AgentTrace[]>([]);
   const [agentFilter, setAgentFilter] = useState('');
   const [onlyFallback, setOnlyFallback] = useState(false);
@@ -35,7 +34,7 @@ export function AgentActivityPage() {
         </div>
       </div>
 
-      <AgentArchitectureGraph health={health} traces={traces} isDemoData={false} />
+      <AgentArchitectureGraph health={health} traces={traces} backendOnline={backendOnline} />
 
       <div className="glass-panel overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">

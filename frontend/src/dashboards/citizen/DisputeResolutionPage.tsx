@@ -8,7 +8,6 @@ import { useGrievances } from '../../hooks/useGrievances';
 import { fetchAllDisputes, submitDispute } from '../../services/civicService';
 import type { Dispute, SideOfRoad } from '../../types/contract';
 import { formatDateTime } from '../../utils/format';
-import { DemoDataBadge } from '../../components/DemoDataBadge';
 
 export function DisputeResolutionPage() {
   const { session } = useAuth();
@@ -48,12 +47,16 @@ export function DisputeResolutionPage() {
     setBusy(true);
     try {
       const fd = new FormData();
-      fd.append('citizen_id', session?.userId ?? 'cit-demo');
+      if (session?.userId) fd.append('citizen_id', session.userId);
       fd.append('citizen_name', session?.name ?? 'Citizen');
       fd.append('description', text.trim());
       fd.append('side_of_road', side);
       fd.append('gate_label', gate.trim());
-      if (file) fd.append('photo', file);
+      if (file) {
+        const isVid =
+          file.type?.startsWith('video/') || /\.(mp4|webm|mov|m4v|mkv)$/i.test(file.name);
+        fd.append(isVid ? 'video' : 'photo', file);
+      }
       await submitDispute(grievanceId, fd);
       setText('');
       setGate('');
@@ -136,14 +139,14 @@ export function DisputeResolutionPage() {
           />
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="block w-full text-xs text-[#94A6C8]"
           />
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5B6E] py-2.5 text-xs font-semibold text-[#080F1F] disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-rose-600 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Submit Counter-Evidence Dispute

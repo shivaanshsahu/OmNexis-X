@@ -8,16 +8,16 @@ import { CORE_AGENTS } from '../utils/status';
 import { formatRelativeTime } from '../utils/format';
 import { AgentCard } from './AgentCard';
 import { AgentDetailDrawer } from './AgentDetailDrawer';
-import { DemoDataBadge } from './DemoDataBadge';
+import { ConnectionStatusBadge } from './ConnectionStatusBadge';
 
 interface AgentMonitorProps {
   traces: AgentTrace[];
   health: HealthResponse | null;
-  isDemoData: boolean;
 }
 
-export function AgentMonitor({ traces, health, isDemoData }: AgentMonitorProps) {
+export function AgentMonitor({ traces, health }: AgentMonitorProps) {
   const [selectedAgent, setSelectedAgent] = useState<CoreAgentMeta | null>(null);
+  const isOnline = Boolean(health);
 
   const agentStats = CORE_AGENTS.map((agent) => {
     const logs = traces.filter((t) => t.agent_name === agent.id);
@@ -57,16 +57,16 @@ export function AgentMonitor({ traces, health, isDemoData }: AgentMonitorProps) 
             <h3 className="font-display text-base font-semibold text-[#F4F7FC]">
               AI Agent Monitor
             </h3>
-            {isDemoData && <DemoDataBadge label="OFFLINE" />}
+            <ConnectionStatusBadge online={isOnline} />
           </div>
           <p className="mt-1 text-xs text-[#A8B8D8]">
-            Six specialised autonomous agents with symbolic Python guards. Click any agent to inspect contracts & logs.
+            Six specialised autonomous agents with deterministic Python guards. Click any agent to inspect contracts & logs.
           </p>
         </div>
 
         <div className="m3-glass-pill inline-flex items-center gap-1.5 border border-white/14 px-3.5 py-1.5 text-[11px] text-[#D6E1F5]">
           <Info className="h-3.5 w-3.5 text-[#00D5FF]" />
-          {isDemoData ? 'Backend offline' : 'Synced to live backend /api/traces'}
+          {isOnline ? 'Synced to live backend /api/traces' : 'Backend offline — awaiting connection'}
         </div>
       </div>
 
@@ -166,7 +166,6 @@ export function AgentMonitor({ traces, health, isDemoData }: AgentMonitorProps) 
         state={agentStats.find((s) => s.agent.id === selectedAgent?.id)?.state}
         health={health}
         traces={traces}
-        isDemoData={isDemoData}
         onClose={() => setSelectedAgent(null)}
       />
     </div>

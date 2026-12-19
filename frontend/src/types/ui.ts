@@ -18,6 +18,17 @@ export interface AuthSession {
   department?: Department | null;
   ward?: string | null;
   phone?: string | null;
+  state?: string | null;
+  district?: string | null;
+  city?: string | null;
+  municipal_authority?: string | null;
+  ward_number?: string | null;
+  ward_name?: string | null;
+  residential_address?: string | null;
+  pin_code?: string | null;
+  firebase_uid?: string | null;
+  auth_provider?: string | null;
+  email_verified?: boolean;
 }
 
 export interface ApiUser {
@@ -29,6 +40,17 @@ export interface ApiUser {
   department: Department | null;
   ward: string | null;
   phone: string | null;
+  state?: string | null;
+  district?: string | null;
+  city?: string | null;
+  municipal_authority?: string | null;
+  ward_number?: string | null;
+  ward_name?: string | null;
+  residential_address?: string | null;
+  pin_code?: string | null;
+  firebase_uid?: string | null;
+  auth_provider?: string | null;
+  email_verified?: boolean;
   status: 'ACTIVE' | 'SUSPENDED';
   created_at: string;
   last_login_at: string | null;

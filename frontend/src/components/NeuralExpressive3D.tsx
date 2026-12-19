@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { useTheme } from '../context/ThemeContext';
 
 export interface NeuralExpressive3DProps {
   variant?: 'hero' | 'compact';
   className?: string;
 }
 
-const AGENT_COLORS = [
+const AGENT_COLORS_DARK = [
   '#3478F6', // Intake
   '#00D5FF', // Investigation
   '#855BFF', // Routing
@@ -17,24 +18,47 @@ const AGENT_COLORS = [
   '#FF5B6E', // Escalation
 ] as const;
 
+const AGENT_COLORS_LIGHT = [
+  '#1D4ED8', // Intake
+  '#0284C7', // Investigation
+  '#6D28D9', // Routing
+  '#0F766E', // Coordination
+  '#047857', // Verification
+  '#BE123C', // Escalation
+] as const;
+
 interface AgentOrbRuntime {
   ringGroup: THREE.Group;
   angle: number;
   speed: number;
   radius: number;
   nodeGroup: THREE.Group;
+  coreMat: THREE.MeshStandardMaterial;
+  ringletMat: THREE.MeshBasicMaterial;
   haloSprite: THREE.Sprite;
+  haloMat: THREE.SpriteMaterial;
+  haloTexDark: THREE.CanvasTexture | null;
+  haloTexLight: THREE.CanvasTexture | null;
   baseScale: number;
   pulsePhase: number;
   synapseLine: THREE.Line;
+  synapseMat: THREE.LineBasicMaterial;
   synapsePositions: Float32Array;
   outboundPacket: THREE.Sprite;
+  outboundMat: THREE.SpriteMaterial;
   inboundPacket: THREE.Sprite;
+  inboundMat: THREE.SpriteMaterial;
+  packetTexDark: THREE.CanvasTexture | null;
+  packetTexLight: THREE.CanvasTexture | null;
   packetSpeed: number;
   packetOffset: number;
 }
 
-function createGlowTexture(innerHex: string, midHex: string): THREE.CanvasTexture | null {
+function createGlowTexture(
+  centerColor: string,
+  innerColor: string,
+  midColor: string,
+): THREE.CanvasTexture | null {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -43,9 +67,9 @@ function createGlowTexture(innerHex: string, midHex: string): THREE.CanvasTextur
   if (!ctx) return null;
 
   const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.22, innerHex);
-  grad.addColorStop(0.5, midHex);
+  grad.addColorStop(0, centerColor);
+  grad.addColorStop(0.24, innerColor);
+  grad.addColorStop(0.55, midColor);
   grad.addColorStop(1, 'rgba(0,0,0,0)');
 
   ctx.fillStyle = grad;
@@ -93,25 +117,63 @@ function disposeObjectTree(obj: THREE.Object3D): void {
   });
 }
 
-function NeuralFallbackVisual({ variant }: { variant: 'hero' | 'compact' }) {
+function EarthFallbackVisual({ variant, isDark }: { variant: 'hero' | 'compact'; isDark: boolean }) {
   const size = variant === 'compact' ? 220 : 280;
+  const ringA = isDark ? '#00D5FF' : '#1D4ED8';
+  const ringB = isDark ? '#855BFF' : '#4F46E5';
+  const colors = isDark ? AGENT_COLORS_DARK : AGENT_COLORS_LIGHT;
+
   return (
     <div
       className="flex h-full w-full items-center justify-center"
       role="img"
-      aria-label="3D Earth globe orchestrator visualization (vector fallback)"
+      aria-label="3D Earth globe orchestrator visualization"
     >
       <svg viewBox="0 0 320 320" width={size} height={size} className="max-h-full max-w-full">
         <defs>
-          <radialGradient id="earthFallback" cx="40%" cy="35%" r="60%">
-            <stop offset="0%" stopColor="#4CE1FF" stopOpacity="0.85" />
-            <stop offset="45%" stopColor="#1D56A8" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#0A1B3D" stopOpacity="0.95" />
+          <radialGradient id={`earthFallback-${variant}`} cx="40%" cy="35%" r="60%">
+            <stop offset="0%" stopColor={isDark ? '#4CE1FF' : '#60A5FA'} stopOpacity="0.9" />
+            <stop offset="48%" stopColor={isDark ? '#1D56A8' : '#1D4ED8'} stopOpacity="0.95" />
+            <stop offset="100%" stopColor={isDark ? '#0A1B3D' : '#1E3A8A'} stopOpacity="0.98" />
           </radialGradient>
         </defs>
-        <ellipse cx="160" cy="160" rx="126" ry="52" transform="rotate(-24 160 160)" fill="none" stroke="#00D5FF" strokeOpacity="0.45" strokeWidth="1.5" />
-        <ellipse cx="160" cy="160" rx="132" ry="48" transform="rotate(32 160 160)" fill="none" stroke="#855BFF" strokeOpacity="0.45" strokeWidth="1.5" />
-        <circle cx="160" cy="160" r="80" fill="url(#earthFallback)" stroke="#4CE1FF" strokeOpacity="0.65" strokeWidth="1.5" />
+        <ellipse
+          cx="160"
+          cy="160"
+          rx="126"
+          ry="52"
+          transform="rotate(-24 160 160)"
+          fill="none"
+          stroke={ringA}
+          strokeOpacity={isDark ? 0.45 : 0.55}
+          strokeWidth="1.5"
+        />
+        <ellipse
+          cx="160"
+          cy="160"
+          rx="132"
+          ry="48"
+          transform="rotate(32 160 160)"
+          fill="none"
+          stroke={ringB}
+          strokeOpacity={isDark ? 0.45 : 0.48}
+          strokeWidth="1.5"
+        />
+        <circle
+          cx="160"
+          cy="160"
+          r="80"
+          fill={`url(#earthFallback-${variant})`}
+          stroke={ringA}
+          strokeOpacity="0.65"
+          strokeWidth="1.5"
+        />
+        {colors.map((color, idx) => {
+          const theta = (idx / colors.length) * Math.PI * 2 - Math.PI / 6;
+          const x = 160 + Math.cos(theta) * (idx % 2 === 0 ? 116 : 122);
+          const y = 160 + Math.sin(theta) * (idx % 2 === 0 ? 82 : 94);
+          return <circle key={color} cx={x} cy={y} r="6" fill={color} />;
+        })}
       </svg>
     </div>
   );
@@ -121,7 +183,12 @@ export function NeuralExpressive3D({
   variant = 'hero',
   className = '',
 }: NeuralExpressive3DProps) {
+  const { isDark } = useTheme();
+  const isDarkRef = useRef(isDark);
+  isDarkRef.current = isDark;
+
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const applyThemeRef = useRef<((dark: boolean) => void) | null>(null);
   const [fallbackActive, setFallbackActive] = useState(false);
 
   useEffect(() => {
@@ -153,7 +220,7 @@ export function NeuralExpressive3D({
       disposableMaterials.push(m);
       return m;
     };
-    const trackTex = (t: THREE.Texture | null): THREE.Texture | null => {
+    const trackTex = <T extends THREE.Texture | null>(t: T): T => {
       if (t) disposableTextures.push(t);
       return t;
     };
@@ -174,7 +241,6 @@ export function NeuralExpressive3D({
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = isCompact ? 1.1 : 1.25;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.setClearColor(0x000000, 0);
     } catch {
@@ -197,29 +263,31 @@ export function NeuralExpressive3D({
     if (isCompact) rootGroup.scale.setScalar(0.9);
     scene.add(rootGroup);
 
-    // Crisp sunlight + cyan/violet atmospheric rim lighting for Earth textures
-    const ambientLight = new THREE.AmbientLight('#b8d4ff', isCompact ? 1.15 : 1.3);
-    const sunLight = new THREE.DirectionalLight('#ffffff', isCompact ? 2.1 : 2.6);
+    // Theme-adaptive studio daylight (Light Mode) vs space rim lighting (Dark Mode)
+    const ambientLight = new THREE.AmbientLight('#dce8fb', 1.3);
+    const hemiLight = new THREE.HemisphereLight('#f8fbff', '#cbd5e1', 0.9);
+    const sunLight = new THREE.DirectionalLight('#fffdf7', 2.4);
     sunLight.position.set(4.5, 3.2, 5.2);
-    const cyanRim = new THREE.DirectionalLight('#00D5FF', isCompact ? 1.0 : 1.4);
-    cyanRim.position.set(-4.5, 1.2, -2.5);
-    const violetFill = new THREE.DirectionalLight('#855BFF', isCompact ? 0.7 : 0.95);
-    violetFill.position.set(0, -4.0, 2.0);
-    scene.add(ambientLight, sunLight, cyanRim, violetFill);
+    const rimPrimary = new THREE.DirectionalLight('#2563EB', 1.2);
+    rimPrimary.position.set(-4.5, 1.2, -2.5);
+    const rimSecondary = new THREE.DirectionalLight('#475569', 0.7);
+    rimSecondary.position.set(0, -4.0, 2.0);
+    scene.add(ambientLight, hemiLight, sunLight, rimPrimary, rimSecondary);
 
-    // Earth container tilted slightly to Earth's axial tilt (23.4°)
+    // Earth container tilted slightly to Earth's axial tilt
     const earthTiltGroup = new THREE.Group();
     earthTiltGroup.rotation.z = THREE.MathUtils.degToRad(16);
     rootGroup.add(earthTiltGroup);
 
-    // Subtle glowing cyan atmospheric halo around Earth
+    // Atmospheric Fresnel halo around Earth
     const atmoGeo = trackGeo(new THREE.SphereGeometry(1.34, 36, 36));
     const atmoMat = trackMat(
       new THREE.ShaderMaterial({
         uniforms: {
-          uOpacity: { value: isCompact ? 0.42 : 0.58 },
-          uColorA: { value: new THREE.Color('#00D5FF') },
-          uColorB: { value: new THREE.Color('#3478F6') },
+          uOpacity: { value: isCompact ? 0.36 : 0.48 },
+          uColorA: { value: new THREE.Color('#2563EB') },
+          uColorB: { value: new THREE.Color('#0284C7') },
+          uGain: { value: 1.0 },
         },
         vertexShader: /* glsl */ `
           varying vec3 vNormalView;
@@ -233,25 +301,26 @@ export function NeuralExpressive3D({
         `,
         fragmentShader: /* glsl */ `
           uniform float uOpacity;
+          uniform float uGain;
           uniform vec3 uColorA;
           uniform vec3 uColorB;
           varying vec3 vNormalView;
           varying vec3 vViewPos;
           void main() {
             float ndotv = clamp(dot(normalize(vNormalView), normalize(vViewPos)), 0.0, 1.0);
-            float fresnel = pow(1.0 - ndotv, 2.6);
+            float fresnel = pow(1.0 - ndotv, 2.55);
             vec3 col = mix(uColorB, uColorA, fresnel);
-            gl_FragColor = vec4(col * 1.2, fresnel * uOpacity);
+            gl_FragColor = vec4(col * uGain, fresnel * uOpacity);
           }
         `,
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
       }),
     );
     earthTiltGroup.add(new THREE.Mesh(atmoGeo, atmoMat));
 
-    // Load the user's Draco-compressed Earth 3D GLB model locally from /models/earth_globe.glb
+    // Load the Draco-compressed Earth 3D GLB model locally from /models/earth_globe.glb
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');
     const gltfLoader = new GLTFLoader();
@@ -272,7 +341,7 @@ export function NeuralExpressive3D({
         box.getCenter(center);
 
         const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-        const targetDiameter = 2.48; // radius ~1.24 fits snugly inside orbital rings (1.9 / 2.15)
+        const targetDiameter = 2.48;
         const scale = targetDiameter / maxDim;
         model.position.sub(center);
 
@@ -302,10 +371,10 @@ export function NeuralExpressive3D({
     const ring1Geo = trackGeo(new THREE.TorusGeometry(ring1Radius, 0.012, 10, 96));
     const ring1Mat = trackMat(
       new THREE.MeshBasicMaterial({
-        color: '#00D5FF',
+        color: '#1D4ED8',
         transparent: true,
-        opacity: isCompact ? 0.34 : 0.48,
-        blending: THREE.AdditiveBlending,
+        opacity: isCompact ? 0.42 : 0.56,
+        blending: THREE.NormalBlending,
         depthWrite: false,
       }),
     );
@@ -317,10 +386,10 @@ export function NeuralExpressive3D({
     const ring2Geo = trackGeo(new THREE.TorusGeometry(ring2Radius, 0.01, 10, 96));
     const ring2Mat = trackMat(
       new THREE.MeshBasicMaterial({
-        color: '#855BFF',
+        color: '#4F46E5',
         transparent: true,
-        opacity: isCompact ? 0.3 : 0.44,
-        blending: THREE.AdditiveBlending,
+        opacity: isCompact ? 0.34 : 0.48,
+        blending: THREE.NormalBlending,
         depthWrite: false,
       }),
     );
@@ -333,7 +402,8 @@ export function NeuralExpressive3D({
     const splineSegments = 18;
     const agentOrbs: AgentOrbRuntime[] = [];
 
-    AGENT_COLORS.forEach((hex, idx) => {
+    AGENT_COLORS_DARK.forEach((darkHex, idx) => {
+      const lightHex = AGENT_COLORS_LIGHT[idx];
       const onRing1 = idx % 2 === 0;
       const ringGroup = onRing1 ? ring1Group : ring2Group;
       const radius = onRing1 ? ring1Radius : ring2Radius;
@@ -344,21 +414,21 @@ export function NeuralExpressive3D({
       const nodeGroup = new THREE.Group();
       const coreMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: hex,
-          emissive: hex,
-          emissiveIntensity: isCompact ? 1.4 : 1.85,
-          roughness: 0.2,
-          metalness: 0.15,
+          color: lightHex,
+          emissive: lightHex,
+          emissiveIntensity: 0.45,
+          roughness: 0.22,
+          metalness: 0.12,
         }),
       );
       nodeGroup.add(new THREE.Mesh(sharedNodeGeo, coreMat));
 
       const ringletMat = trackMat(
         new THREE.MeshBasicMaterial({
-          color: hex,
+          color: lightHex,
           transparent: true,
           opacity: 0.65,
-          blending: THREE.AdditiveBlending,
+          blending: THREE.NormalBlending,
           depthWrite: false,
         }),
       );
@@ -366,18 +436,27 @@ export function NeuralExpressive3D({
       ringletMesh.rotation.set(Math.PI / 2.2, idx * 0.4, 0);
       nodeGroup.add(ringletMesh);
 
-      const haloTex = trackTex(createGlowTexture(hexToRgba(hex, 0.85), hexToRgba(hex, 0.2)));
+      const haloTexDark = trackTex(
+        createGlowTexture('rgba(255,255,255,1)', hexToRgba(darkHex, 0.85), hexToRgba(darkHex, 0.2)),
+      );
+      const haloTexLight = trackTex(
+        createGlowTexture(
+          hexToRgba(lightHex, 0.88),
+          hexToRgba(lightHex, 0.42),
+          hexToRgba(lightHex, 0.08),
+        ),
+      );
       const haloMat = trackMat(
         new THREE.SpriteMaterial({
-          map: haloTex || undefined,
+          map: haloTexLight || undefined,
           transparent: true,
-          opacity: isCompact ? 0.72 : 0.9,
-          blending: THREE.AdditiveBlending,
+          opacity: isCompact ? 0.55 : 0.72,
+          blending: THREE.NormalBlending,
           depthWrite: false,
         }),
       );
       const haloSprite = new THREE.Sprite(haloMat);
-      const baseScale = isCompact ? 0.44 : 0.54;
+      const baseScale = isCompact ? 0.42 : 0.5;
       haloSprite.scale.set(baseScale, baseScale, 1);
       nodeGroup.add(haloSprite);
 
@@ -389,10 +468,10 @@ export function NeuralExpressive3D({
       synapseGeo.setAttribute('position', new THREE.BufferAttribute(synapsePositions, 3));
       const synapseMat = trackMat(
         new THREE.LineBasicMaterial({
-          color: hex,
+          color: lightHex,
           transparent: true,
-          opacity: isCompact ? 0.34 : 0.52,
-          blending: THREE.AdditiveBlending,
+          opacity: isCompact ? 0.34 : 0.48,
+          blending: THREE.NormalBlending,
           depthWrite: false,
         }),
       );
@@ -400,33 +479,40 @@ export function NeuralExpressive3D({
       synapseLine.frustumCulled = false;
       rootGroup.add(synapseLine);
 
-      const packetTex = trackTex(createGlowTexture('rgba(255,255,255,0.95)', hexToRgba(hex, 0.42)));
-      const packetSize = isCompact ? 0.14 : 0.19;
-      const outboundPacket = new THREE.Sprite(
-        trackMat(
-          new THREE.SpriteMaterial({
-            map: packetTex || undefined,
-            transparent: true,
-            opacity: isCompact ? 0.68 : 0.92,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          }),
+      const packetTexDark = trackTex(
+        createGlowTexture('rgba(255,255,255,0.95)', 'rgba(255,255,255,0.75)', hexToRgba(darkHex, 0.42)),
+      );
+      const packetTexLight = trackTex(
+        createGlowTexture(
+          hexToRgba(lightHex, 1),
+          hexToRgba(lightHex, 0.7),
+          hexToRgba(lightHex, 0.14),
         ),
       );
+      const packetSize = isCompact ? 0.13 : 0.17;
+      const outboundMat = trackMat(
+        new THREE.SpriteMaterial({
+          map: packetTexLight || undefined,
+          transparent: true,
+          opacity: isCompact ? 0.7 : 0.9,
+          blending: THREE.NormalBlending,
+          depthWrite: false,
+        }),
+      );
+      const outboundPacket = new THREE.Sprite(outboundMat);
       outboundPacket.scale.set(packetSize, packetSize, 1);
       rootGroup.add(outboundPacket);
 
-      const inboundPacket = new THREE.Sprite(
-        trackMat(
-          new THREE.SpriteMaterial({
-            map: packetTex || undefined,
-            transparent: true,
-            opacity: isCompact ? 0.56 : 0.82,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          }),
-        ),
+      const inboundMat = trackMat(
+        new THREE.SpriteMaterial({
+          map: packetTexLight || undefined,
+          transparent: true,
+          opacity: isCompact ? 0.58 : 0.78,
+          blending: THREE.NormalBlending,
+          depthWrite: false,
+        }),
       );
+      const inboundPacket = new THREE.Sprite(inboundMat);
       inboundPacket.scale.set(packetSize * 0.84, packetSize * 0.84, 1);
       rootGroup.add(inboundPacket);
 
@@ -436,57 +522,73 @@ export function NeuralExpressive3D({
         speed,
         radius,
         nodeGroup,
+        coreMat,
+        ringletMat,
         haloSprite,
+        haloMat,
+        haloTexDark,
+        haloTexLight,
         baseScale,
         pulsePhase: idx * 1.05,
         synapseLine,
+        synapseMat,
         synapsePositions,
         outboundPacket,
+        outboundMat,
         inboundPacket,
+        inboundMat,
+        packetTexDark,
+        packetTexLight,
         packetSpeed: 0.28 + (idx % 3) * 0.06,
         packetOffset: idx * 0.17,
       });
     });
 
-    // Subtle ambient star/dust field
-    const dustCount = isCompact ? 110 : 150;
+    // Subtle ambient particle dust field
+    const dustCount = isCompact ? 105 : 140;
     const dustPositions = new Float32Array(dustCount * 3);
     const dustColors = new Float32Array(dustCount * 3);
-    const palette = ['#00D5FF', '#3478F6', '#855BFF', '#16D6B0', '#DCEBFF'].map(
+    const lightPalette = ['#1D4ED8', '#0284C7', '#4F46E5', '#0F766E', '#64748B'].map(
       (c) => new THREE.Color(c),
     );
+    const darkPalette = ['#00D5FF', '#3478F6', '#855BFF', '#16D6B0', '#DCEBFF'].map(
+      (c) => new THREE.Color(c),
+    );
+
     for (let i = 0; i < dustCount; i++) {
       const u = ((i * 0.61803398875) % 1) * 2 - 1;
       const theta = i * 2.399963229728653;
-      const rad = 1.85 + ((i * 0.37) % 1) * 1.85;
+      const rad = 1.88 + ((i * 0.37) % 1) * 1.82;
       const s = Math.sqrt(Math.max(0, 1 - u * u));
       dustPositions[i * 3] = rad * s * Math.cos(theta);
       dustPositions[i * 3 + 1] = rad * u * 0.85;
       dustPositions[i * 3 + 2] = rad * s * Math.sin(theta);
-      const c = palette[i % palette.length];
-      dustColors[i * 3] = c.r;
-      dustColors[i * 3 + 1] = c.g;
-      dustColors[i * 3 + 2] = c.b;
     }
+
     const dustGeo = trackGeo(new THREE.BufferGeometry());
     dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
-    dustGeo.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
-    const dustTex = trackTex(createGlowTexture('rgba(255,255,255,0.9)', 'rgba(0,213,255,0.28)'));
-    const dustField = new THREE.Points(
-      dustGeo,
-      trackMat(
-        new THREE.PointsMaterial({
-          size: isCompact ? 0.06 : 0.075,
-          map: dustTex || undefined,
-          vertexColors: true,
-          transparent: true,
-          opacity: isCompact ? 0.42 : 0.62,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          sizeAttenuation: true,
-        }),
-      ),
+    const dustColorAttr = new THREE.BufferAttribute(dustColors, 3);
+    dustGeo.setAttribute('color', dustColorAttr);
+
+    const dustTexDark = trackTex(
+      createGlowTexture('rgba(255,255,255,0.9)', 'rgba(220,235,255,0.65)', 'rgba(0,213,255,0.22)'),
     );
+    const dustTexLight = trackTex(
+      createGlowTexture('rgba(255,255,255,0.95)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.12)'),
+    );
+    const dustMat = trackMat(
+      new THREE.PointsMaterial({
+        size: isCompact ? 0.056 : 0.068,
+        map: dustTexLight || undefined,
+        vertexColors: true,
+        transparent: true,
+        opacity: isCompact ? 0.32 : 0.44,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+        sizeAttenuation: true,
+      }),
+    );
+    const dustField = new THREE.Points(dustGeo, dustMat);
     rootGroup.add(dustField);
 
     // Pre-allocated scratch math objects
@@ -511,9 +613,7 @@ export function NeuralExpressive3D({
     const renderFrame = (t: number) => {
       if (!renderer || contextLost || disposed) return;
 
-      if (earthPivot) {
-        earthPivot.rotation.y = t * 0.22;
-      }
+      if (earthPivot) earthPivot.rotation.y = t * 0.22;
 
       ring1Group.rotation.x = 0.55 + Math.sin(t * 0.22) * 0.07;
       ring1Group.rotation.y = 0.24 + t * 0.09;
@@ -584,6 +684,101 @@ export function NeuralExpressive3D({
 
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let prefersReduced = reducedMotionQuery.matches;
+
+    const applyTheme = (dark: boolean) => {
+      if (!renderer || disposed) return;
+      const blend = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+
+      renderer.toneMappingExposure = dark
+        ? isCompact ? 1.1 : 1.24
+        : isCompact ? 1.04 : 1.12;
+
+      ambientLight.color.set(dark ? '#b8d4ff' : '#e2ecfb');
+      ambientLight.intensity = dark ? (isCompact ? 1.15 : 1.3) : isCompact ? 1.4 : 1.6;
+      hemiLight.color.set(dark ? '#a5c8ff' : '#ffffff');
+      hemiLight.groundColor.set(dark ? '#172554' : '#cbd5e1');
+      hemiLight.intensity = dark ? 0.55 : 0.95;
+      sunLight.color.set(dark ? '#ffffff' : '#fffdf6');
+      sunLight.intensity = dark ? (isCompact ? 2.1 : 2.6) : isCompact ? 2.45 : 2.9;
+      rimPrimary.color.set(dark ? '#00D5FF' : '#2563EB');
+      rimPrimary.intensity = dark ? (isCompact ? 1.0 : 1.35) : isCompact ? 1.0 : 1.3;
+      rimSecondary.color.set(dark ? '#855BFF' : '#475569');
+      rimSecondary.intensity = dark ? (isCompact ? 0.68 : 0.9) : isCompact ? 0.45 : 0.65;
+
+      atmoMat.uniforms.uColorA.value.set(dark ? '#00D5FF' : '#2563EB');
+      atmoMat.uniforms.uColorB.value.set(dark ? '#3478F6' : '#0284C7');
+      atmoMat.uniforms.uOpacity.value = dark
+        ? isCompact ? 0.4 : 0.56
+        : isCompact ? 0.3 : 0.44;
+      atmoMat.uniforms.uGain.value = dark ? 1.2 : 1.0;
+      atmoMat.blending = blend;
+      atmoMat.needsUpdate = true;
+
+      ring1Mat.color.set(dark ? '#00D5FF' : '#1D4ED8');
+      ring1Mat.opacity = dark ? (isCompact ? 0.34 : 0.48) : isCompact ? 0.4 : 0.56;
+      ring1Mat.blending = blend;
+      ring1Mat.needsUpdate = true;
+
+      ring2Mat.color.set(dark ? '#855BFF' : '#4F46E5');
+      ring2Mat.opacity = dark ? (isCompact ? 0.3 : 0.44) : isCompact ? 0.32 : 0.46;
+      ring2Mat.blending = blend;
+      ring2Mat.needsUpdate = true;
+
+      agentOrbs.forEach((orb, idx) => {
+        const hex = dark ? AGENT_COLORS_DARK[idx] : AGENT_COLORS_LIGHT[idx];
+        orb.coreMat.color.set(hex);
+        orb.coreMat.emissive.set(hex);
+        orb.coreMat.emissiveIntensity = dark ? (isCompact ? 1.35 : 1.75) : 0.45;
+
+        orb.ringletMat.color.set(hex);
+        orb.ringletMat.opacity = dark ? 0.62 : 0.68;
+        orb.ringletMat.blending = blend;
+        orb.ringletMat.needsUpdate = true;
+
+        orb.haloMat.map = (dark ? orb.haloTexDark : orb.haloTexLight) || null;
+        orb.haloMat.opacity = dark ? (isCompact ? 0.72 : 0.88) : isCompact ? 0.5 : 0.65;
+        orb.haloMat.blending = blend;
+        orb.haloMat.needsUpdate = true;
+
+        orb.synapseMat.color.set(hex);
+        orb.synapseMat.opacity = dark ? (isCompact ? 0.34 : 0.52) : isCompact ? 0.32 : 0.46;
+        orb.synapseMat.blending = blend;
+        orb.synapseMat.needsUpdate = true;
+
+        const pTex = (dark ? orb.packetTexDark : orb.packetTexLight) || null;
+        orb.outboundMat.map = pTex;
+        orb.outboundMat.opacity = dark ? (isCompact ? 0.68 : 0.92) : isCompact ? 0.68 : 0.88;
+        orb.outboundMat.blending = blend;
+        orb.outboundMat.needsUpdate = true;
+
+        orb.inboundMat.map = pTex;
+        orb.inboundMat.opacity = dark ? (isCompact ? 0.56 : 0.82) : isCompact ? 0.55 : 0.76;
+        orb.inboundMat.blending = blend;
+        orb.inboundMat.needsUpdate = true;
+      });
+
+      const activePalette = dark ? darkPalette : lightPalette;
+      for (let i = 0; i < dustCount; i++) {
+        const c = activePalette[i % activePalette.length];
+        dustColors[i * 3] = c.r;
+        dustColors[i * 3 + 1] = c.g;
+        dustColors[i * 3 + 2] = c.b;
+      }
+      dustColorAttr.needsUpdate = true;
+      dustMat.map = (dark ? dustTexDark : dustTexLight) || null;
+      dustMat.size = dark ? (isCompact ? 0.06 : 0.075) : isCompact ? 0.052 : 0.064;
+      dustMat.opacity = dark ? (isCompact ? 0.42 : 0.6) : isCompact ? 0.28 : 0.4;
+      dustMat.blending = blend;
+      dustMat.needsUpdate = true;
+
+      if (prefersReduced) {
+        renderFrame(1.4);
+      }
+    };
+
+    applyThemeRef.current = applyTheme;
+    applyTheme(isDarkRef.current);
+
     let isVisible = true;
     let pageVisible = document.visibilityState !== 'hidden';
     const startMs = performance.now();
@@ -674,6 +869,7 @@ export function NeuralExpressive3D({
 
     return () => {
       disposed = true;
+      applyThemeRef.current = null;
       window.cancelAnimationFrame(frameId);
       io.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -698,10 +894,14 @@ export function NeuralExpressive3D({
     };
   }, [variant]);
 
+  useEffect(() => {
+    applyThemeRef.current?.(isDark);
+  }, [isDark]);
+
   if (fallbackActive) {
     return (
       <div className={`relative h-full w-full ${className}`}>
-        <NeuralFallbackVisual variant={variant} />
+        <EarthFallbackVisual variant={variant} isDark={isDark} />
       </div>
     );
   }
@@ -711,7 +911,7 @@ export function NeuralExpressive3D({
       ref={containerRef}
       className={`relative h-full w-full ${className}`}
       role="img"
-      aria-label="Rotating 3D Earth globe with 6 orbiting CIVIX AI agent nodes"
+      aria-label="Rotating 3D Earth globe with six orbiting CIVIX AI agent nodes"
     />
   );
 }

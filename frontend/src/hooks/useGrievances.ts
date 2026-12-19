@@ -29,5 +29,5 @@ export function useGrievances(filters?: GrievanceFilters) {
     void reload();
   }, [reload, dataVersion]);
 
-  return { grievances, loading, error, isDemoData: false, reload };
+  return { grievances, loading, error, reload };
 }

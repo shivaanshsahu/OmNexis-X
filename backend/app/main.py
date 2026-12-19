@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -8,12 +9,21 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import func, or_
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from pydantic import ValidationError
+from sqlalchemy import func, inspect, or_, text
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .database import Base, SessionLocal, engine, get_db, get_dialect_name
+from .firebase_service import (
+    FirebaseConfigurationError,
+    is_firebase_configured,
+    maybe_mirror_evidence,
+    maybe_mirror_grievance,
+    require_firebase_if_selected,
+    upload_media_bytes,
+)
 from .guards import (
     append_audit_log,
     compute_allowed_actions,
@@ -42,9 +52,12 @@ from .schemas import (
     AdminDecisionRequest,
     ConfirmRequest,
     CreateUserRequest,
+    FirebaseAuthSyncRequest,
+    FirebaseMediaItem,
     LoginRequest,
     RegisterRequest,
     RejectRequest,
+    UpdateMeRequest,
     UpdateUserRequest,
 )
 from .security import (
@@ -54,8 +67,37 @@ from .security import (
     require_roles,
     seed_admin_from_env,
     serialize_user,
+    verify_firebase_id_token,
     verify_password,
 )
+from .vercel_blob_service import (
+    VercelBlobConfigurationError,
+    is_vercel_blob_configured,
+    upload_bytes_to_vercel_blob,
+)
+
+
+IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
+VIDEO_EXTENSIONS = frozenset({".mp4", ".webm", ".mov", ".m4v", ".mkv"})
+DOC_EXTENSIONS = frozenset({".pdf", ".txt"})
+ALLOWED_UPLOAD_EXTENSIONS = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS | DOC_EXTENSIONS
+
+CANONICAL_MIME_BY_EXT = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".m4v": "video/mp4",
+    ".mkv": "video/x-matroska",
+    ".pdf": "application/pdf",
+    ".txt": "text/plain",
+}
+
+UPLOAD_CHUNK_BYTES = 1024 * 1024  # 1 MiB
 
 
 def api_error_response(http_status: int, code: str, message: str, details: dict | None = None):
@@ -65,18 +107,67 @@ def api_error_response(http_status: int, code: str, message: str, details: dict 
     )
 
 
+def _ensure_evidence_columns() -> None:
+    """Idempotently add nullable storage_url and media_type columns to existing evidence_uploads tables."""
+    dialect = get_dialect_name()
+    with engine.begin() as conn:
+        if dialect == "sqlite":
+            rows = conn.execute(text("PRAGMA table_info(evidence_uploads)")).fetchall()
+            existing_cols = {row[1] for row in rows}
+        else:
+            existing_cols = {col["name"] for col in inspect(conn).get_columns("evidence_uploads")}
+        if existing_cols:
+            if "storage_url" not in existing_cols:
+                conn.execute(text("ALTER TABLE evidence_uploads ADD COLUMN storage_url VARCHAR(1024)"))
+            if "media_type" not in existing_cols:
+                conn.execute(text("ALTER TABLE evidence_uploads ADD COLUMN media_type VARCHAR(128)"))
+
+
+def _ensure_user_columns() -> None:
+    """Idempotently add Indian location & Firebase identity columns to existing users tables."""
+    dialect = get_dialect_name()
+    additions = [
+        ("state", "VARCHAR(80)"),
+        ("district", "VARCHAR(100)"),
+        ("city", "VARCHAR(100)"),
+        ("municipal_authority", "VARCHAR(160)"),
+        ("ward_number", "VARCHAR(40)"),
+        ("ward_name", "VARCHAR(160)"),
+        ("residential_address", "TEXT"),
+        ("pin_code", "VARCHAR(10)"),
+        ("firebase_uid", "VARCHAR(128)"),
+        ("auth_provider", "VARCHAR(32) DEFAULT 'local'"),
+        ("email_verified", "BOOLEAN DEFAULT 0"),
+    ]
+    with engine.begin() as conn:
+        if dialect == "sqlite":
+            rows = conn.execute(text("PRAGMA table_info(users)")).fetchall()
+            existing_cols = {row[1] for row in rows}
+        else:
+            existing_cols = {col["name"] for col in inspect(conn).get_columns("users")}
+        if existing_cols:
+            for col_name, col_type in additions:
+                if col_name not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}"))
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Fail loudly if DB_BACKEND=firebase is selected without real credentials (no silent SQLite fallback)
+    require_firebase_if_selected()
     Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        seed_admin_from_env(db)
-    finally:
-        db.close()
+    _ensure_evidence_columns()
+    _ensure_user_columns()
+    if settings.db_backend != "firebase":
+        db = SessionLocal()
+        try:
+            seed_admin_from_env(db)
+        finally:
+            db.close()
     yield
 
 
-app = FastAPI(title="CIVIX AI / CivicResolve (GOV-01) API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="CIVIX AI / CivicResolve API", version="1.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -85,6 +176,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(FirebaseConfigurationError)
+async def _firebase_config_exception_handler(_request: Request, exc: FirebaseConfigurationError):
+    return api_error_response(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "FIREBASE_UNCONFIGURED",
+        str(exc),
+        {"db_backend": settings.db_backend},
+    )
 
 
 @app.exception_handler(HTTPException)
@@ -157,7 +258,9 @@ def _serialize_evidence(ev: EvidenceUpload) -> dict:
         "uploader_name": ev.uploader_name,
         "uploader_role": ev.uploader_role,
         "file_path": ev.file_path,
+        "storage_url": ev.storage_url,
         "mime_type": ev.mime_type,
+        "media_type": ev.media_type or ev.mime_type,
         "caption": ev.caption,
         "latitude": ev.latitude,
         "longitude": ev.longitude,
@@ -286,18 +389,192 @@ def _build_detail(db: Session, grievance_id: str) -> dict:
     }
 
 
+def _validate_upload_meta(upload: UploadFile) -> tuple[str, str, int]:
+    original_name = (upload.filename or "").strip()
+    suffix = Path(original_name).suffix.lower()
+    if suffix not in ALLOWED_UPLOAD_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "UNSUPPORTED_MEDIA_TYPE",
+                    "message": (
+                        f"Disallowed file extension '{suffix or '(none)'}'. "
+                        f"Allowed: {', '.join(sorted(ALLOWED_UPLOAD_EXTENSIONS))}."
+                    ),
+                    "details": {"extension": suffix},
+                }
+            },
+        )
+    raw_declared = (upload.content_type or "").strip().lower()
+    declared = raw_declared.split(";", 1)[0].strip() if raw_declared else ""
+    if declared and declared != "application/octet-stream":
+        if suffix in IMAGE_EXTENSIONS and not declared.startswith("image/"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "error": {
+                        "code": "MIME_MISMATCH",
+                        "message": f"Image extension '{suffix}' does not match MIME type '{declared}'.",
+                        "details": {},
+                    }
+                },
+            )
+        if suffix in VIDEO_EXTENSIONS and not declared.startswith("video/"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "error": {
+                        "code": "MIME_MISMATCH",
+                        "message": f"Video extension '{suffix}' does not match MIME type '{declared}'.",
+                        "details": {},
+                    }
+                },
+            )
+        if suffix in DOC_EXTENSIONS and declared not in ("application/pdf", "text/plain"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "error": {
+                        "code": "MIME_MISMATCH",
+                        "message": f"Document extension '{suffix}' does not match MIME type '{declared}'.",
+                        "details": {},
+                    }
+                },
+            )
+    canonical_mime = (
+        declared
+        if (declared and declared != "application/octet-stream")
+        else CANONICAL_MIME_BY_EXT.get(suffix) or mimetypes.guess_type(original_name)[0] or "application/octet-stream"
+    )
+    limit_mb = settings.max_video_upload_mb if suffix in VIDEO_EXTENSIONS else settings.max_image_upload_mb
+    return suffix, canonical_mime, limit_mb * 1024 * 1024
+
+
+async def _read_upload_bounded(upload: UploadFile, max_bytes: int, suffix: str) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(UPLOAD_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            limit_mb = max_bytes // (1024 * 1024)
+            kind = "video" if suffix in VIDEO_EXTENSIONS else "file"
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail={
+                    "error": {
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": f"Uploaded {kind} exceeds maximum allowed size of {limit_mb} MB.",
+                        "details": {"max_mb": limit_mb, "extension": suffix},
+                    }
+                },
+            )
+        chunks.append(chunk)
+    if total == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "EMPTY_UPLOAD",
+                    "message": "Uploaded file is empty.",
+                    "details": {},
+                }
+            },
+        )
+    return b"".join(chunks)
+
+
 async def _save_upload(upload: UploadFile) -> tuple[str, str]:
-    suffix = Path(upload.filename or "upload.jpg").suffix.lower()
-    if suffix not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf", ".txt"}:
-        suffix = ".jpg"
+    suffix, canonical_mime, max_bytes = _validate_upload_meta(upload)
+    raw = await _read_upload_bounded(upload, max_bytes, suffix)
     filename = f"{uuid4()}{suffix}"
     dest = (settings.UPLOADS_DIR / filename).resolve()
     if settings.UPLOADS_DIR not in dest.parents:
-        raise HTTPException(status_code=400, detail="Invalid upload path.")
-    raw = await upload.read()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": {"code": "INVALID_PATH", "message": "Invalid upload path.", "details": {}}},
+        )
     dest.write_bytes(raw)
-    mime = upload.content_type or mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    return str(dest), mime
+    return str(dest), canonical_mime
+
+
+@app.exception_handler(VercelBlobConfigurationError)
+async def _vercel_blob_exception_handler(_request: Request, exc: VercelBlobConfigurationError):
+    return api_error_response(503, "VERCEL_BLOB_ERROR", str(exc))
+
+
+async def _store_evidence_upload(upload: UploadFile) -> tuple[str, str | None, str]:
+    """Persist evidence upload locally, to Vercel Blob, or to Firebase Storage."""
+    require_firebase_if_selected()
+    suffix, canonical_mime, max_bytes = _validate_upload_meta(upload)
+    raw = await _read_upload_bounded(upload, max_bytes, suffix)
+    if settings.storage_backend == "vercel_blob":
+        uploaded = await upload_bytes_to_vercel_blob(
+            raw, upload.filename or f"upload{suffix}", canonical_mime
+        )
+        url = str(uploaded["storage_url"])
+        return url, url, str(uploaded["media_type"])
+    if settings.db_backend == "firebase" or settings.storage_backend == "firebase":
+        uploaded = upload_media_bytes(raw, upload.filename or f"upload{suffix}", canonical_mime)
+        url = uploaded["storage_url"]
+        return url, url, uploaded["media_type"]
+    filename = f"{uuid4()}{suffix}"
+    dest = (settings.UPLOADS_DIR / filename).resolve()
+    if settings.UPLOADS_DIR not in dest.parents:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": {"code": "INVALID_PATH", "message": "Invalid upload path.", "details": {}}},
+        )
+    dest.write_bytes(raw)
+    return str(dest), None, canonical_mime
+
+
+def _parse_firebase_media_urls(raw_json: str | None) -> List[FirebaseMediaItem]:
+    if not raw_json or not raw_json.strip():
+        return []
+    try:
+        parsed = json.loads(raw_json)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "INVALID_MEDIA_URLS",
+                    "message": f"firebase_media_urls must be valid JSON: {exc.msg}",
+                    "details": {},
+                }
+            },
+        )
+    if not isinstance(parsed, list):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "INVALID_MEDIA_URLS",
+                    "message": "firebase_media_urls must be a JSON array.",
+                    "details": {},
+                }
+            },
+        )
+    items: List[FirebaseMediaItem] = []
+    for idx, entry in enumerate(parsed):
+        try:
+            items.append(FirebaseMediaItem.model_validate(entry))
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "error": {
+                        "code": "INVALID_MEDIA_ITEM",
+                        "message": f"firebase_media_urls[{idx}] is invalid.",
+                        "details": {"errors": exc.errors()},
+                    }
+                },
+            )
+    return items
 
 
 # ---------------------------------------------------------------------------
@@ -307,7 +584,13 @@ async def _save_upload(upload: UploadFile) -> tuple[str, str]:
 def health():
     return {
         "status": "ok",
+        "db_backend": settings.db_backend,
         "database_dialect": get_dialect_name(),
+        "storage_backend": settings.storage_backend,
+        "vercel_blob_configured": is_vercel_blob_configured(),
+        "firebase_configured": is_firebase_configured(),
+        "max_image_upload_mb": settings.max_image_upload_mb,
+        "max_video_upload_mb": settings.max_video_upload_mb,
         "nvidia_keys_configured": settings.key_readiness(),
         "models": settings.MODELS,
     }
@@ -332,6 +615,20 @@ def auth_login(payload: LoginRequest, db: Session = Depends(get_db)):
     return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
 
 
+def _compose_ward_label(
+    ward: Optional[str], ward_number: Optional[str], ward_name: Optional[str]
+) -> Optional[str]:
+    if ward and ward.strip():
+        return ward.strip()
+    if ward_number and ward_name:
+        return f"Ward {ward_number.strip()} — {ward_name.strip()}"
+    if ward_number:
+        return f"Ward {ward_number.strip()}"
+    if ward_name:
+        return ward_name.strip()
+    return None
+
+
 @app.post("/api/auth/register", status_code=201)
 def auth_register(payload: RegisterRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
@@ -353,8 +650,18 @@ def auth_register(payload: RegisterRequest, db: Session = Depends(get_db)):
         full_name=payload.full_name.strip(),
         password_hash=hash_password(payload.password),
         role="CITIZEN",
-        ward=payload.ward,
+        ward=_compose_ward_label(payload.ward, payload.ward_number, payload.ward_name),
         phone=payload.phone,
+        state=payload.state.strip() if payload.state else None,
+        district=payload.district.strip() if payload.district else None,
+        city=payload.city.strip() if payload.city else None,
+        municipal_authority=payload.municipal_authority.strip() if payload.municipal_authority else None,
+        ward_number=payload.ward_number.strip() if payload.ward_number else None,
+        ward_name=payload.ward_name.strip() if payload.ward_name else None,
+        residential_address=payload.residential_address.strip() if payload.residential_address else None,
+        pin_code=payload.pin_code.strip() if payload.pin_code else None,
+        auth_provider="local",
+        email_verified=False,
         status="ACTIVE",
         created_at=utc_now_iso(),
         last_login_at=utc_now_iso(),
@@ -365,8 +672,125 @@ def auth_register(payload: RegisterRequest, db: Session = Depends(get_db)):
     return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
 
 
+@app.post("/api/auth/firebase")
+def auth_firebase_sync(payload: FirebaseAuthSyncRequest, db: Session = Depends(get_db)):
+    claims = verify_firebase_id_token(payload.id_token)
+    fb_uid = str(claims.get("uid") or claims.get("sub") or "").strip()
+    email = str(claims.get("email") or "").strip().lower() or None
+    email_verified = bool(claims.get("email_verified", False))
+    firebase_meta = claims.get("firebase") if isinstance(claims.get("firebase"), dict) else {}
+    provider = str(firebase_meta.get("sign_in_provider") or "password")
+    claim_name = str(claims.get("name") or "").strip()
+
+    if not fb_uid:
+        return api_error_response(401, "INVALID_FIREBASE_TOKEN", "Firebase token is missing user ID.")
+
+    user = db.query(User).filter(User.firebase_uid == fb_uid).first()
+    if not user and email:
+        user = db.query(User).filter(func.lower(User.email) == email).first()
+
+    if user:
+        if user.status != "ACTIVE":
+            return api_error_response(403, "USER_INACTIVE", "This account has been suspended.")
+        user.firebase_uid = fb_uid
+        user.auth_provider = provider
+        user.email_verified = user.email_verified or email_verified
+        if payload.full_name and payload.full_name.strip():
+            user.full_name = payload.full_name.strip()
+        if payload.phone:
+            user.phone = payload.phone
+        if payload.state:
+            user.state = payload.state.strip()
+        if payload.district:
+            user.district = payload.district.strip()
+        if payload.city:
+            user.city = payload.city.strip()
+        if payload.municipal_authority:
+            user.municipal_authority = payload.municipal_authority.strip()
+        if payload.ward_number is not None:
+            user.ward_number = payload.ward_number.strip() or None
+        if payload.ward_name is not None:
+            user.ward_name = payload.ward_name.strip() or None
+        if payload.ward or payload.ward_number or payload.ward_name:
+            user.ward = _compose_ward_label(payload.ward, user.ward_number, user.ward_name)
+        if payload.residential_address:
+            user.residential_address = payload.residential_address.strip()
+        if payload.pin_code:
+            user.pin_code = payload.pin_code.strip()
+        user.last_login_at = utc_now_iso()
+        db.commit()
+    else:
+        base_username = (email.split("@")[0] if email else f"citizen-{fb_uid[:8]}").strip()
+        existing_username = db.query(User).filter(func.lower(User.username) == base_username.lower()).first()
+        username = f"{base_username}-{uuid4().hex[:4]}" if existing_username else base_username
+        resolved_name = (payload.full_name or claim_name or base_username).strip()
+        user = User(
+            id=new_uuid(),
+            username=username,
+            email=email,
+            full_name=resolved_name,
+            # Unusable random scrypt hash for Firebase-managed identities
+            password_hash=hash_password(f"fb-{uuid4().hex}-{fb_uid}"),
+            role="CITIZEN",
+            ward=_compose_ward_label(payload.ward, payload.ward_number, payload.ward_name),
+            phone=payload.phone,
+            state=payload.state.strip() if payload.state else None,
+            district=payload.district.strip() if payload.district else None,
+            city=payload.city.strip() if payload.city else None,
+            municipal_authority=payload.municipal_authority.strip() if payload.municipal_authority else None,
+            ward_number=payload.ward_number.strip() if payload.ward_number else None,
+            ward_name=payload.ward_name.strip() if payload.ward_name else None,
+            residential_address=payload.residential_address.strip() if payload.residential_address else None,
+            pin_code=payload.pin_code.strip() if payload.pin_code else None,
+            firebase_uid=fb_uid,
+            auth_provider=provider,
+            email_verified=email_verified,
+            status="ACTIVE",
+            created_at=utc_now_iso(),
+            last_login_at=utc_now_iso(),
+        )
+        db.add(user)
+        db.commit()
+
+    token = create_access_token(user)
+    return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
+
+
 @app.get("/api/auth/me")
 def auth_me(user: User = Depends(get_current_user)):
+    return {"user": serialize_user(user)}
+
+
+@app.patch("/api/auth/me")
+def auth_update_me(
+    payload: UpdateMeRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.full_name is not None:
+        user.full_name = payload.full_name.strip()
+    if payload.phone is not None:
+        user.phone = payload.phone.strip() or None
+    if payload.state is not None:
+        user.state = payload.state.strip() or None
+    if payload.district is not None:
+        user.district = payload.district.strip() or None
+    if payload.city is not None:
+        user.city = payload.city.strip() or None
+    if payload.municipal_authority is not None:
+        user.municipal_authority = payload.municipal_authority.strip() or None
+    if payload.ward_number is not None:
+        user.ward_number = payload.ward_number.strip() or None
+    if payload.ward_name is not None:
+        user.ward_name = payload.ward_name.strip() or None
+    if payload.ward is not None or payload.ward_number is not None or payload.ward_name is not None:
+        user.ward = _compose_ward_label(payload.ward, user.ward_number, user.ward_name)
+    if payload.residential_address is not None:
+        user.residential_address = payload.residential_address.strip() or None
+    if payload.pin_code is not None:
+        user.pin_code = payload.pin_code.strip() or None
+    db.commit()
+    db.refresh(user)
     return {"user": serialize_user(user)}
 
 
@@ -593,15 +1017,18 @@ def get_evidence_file(evidence_id: str, db: Session = Depends(get_db)):
     ev = db.get(EvidenceUpload, evidence_id)
     if not ev:
         return api_error_response(404, "NOT_FOUND", "Evidence record not found.")
+    if ev.storage_url and ev.storage_url.startswith("https://"):
+        return RedirectResponse(url=ev.storage_url, status_code=307)
     path = Path(ev.file_path).resolve()
     if settings.UPLOADS_DIR not in path.parents or not path.exists():
         return api_error_response(404, "FILE_NOT_FOUND", "Stored evidence file not found.")
-    return FileResponse(path, media_type=ev.mime_type)
+    return FileResponse(path, media_type=ev.media_type or ev.mime_type)
 
 
 # ---------------------------------------------------------------------------
-# Citizen Endpoints
+# Citizen Endpoints (plus /api/grievances alias)
 # ---------------------------------------------------------------------------
+@app.post("/api/grievances", status_code=201)
 @app.post("/api/citizen/grievances", status_code=201)
 async def create_citizen_grievance(
     title: str = Form(...),
@@ -619,11 +1046,34 @@ async def create_citizen_grievance(
     contact_email: Optional[str] = Form(default=None),
     contact_phone: Optional[str] = Form(default=None),
     captured_at: Optional[str] = Form(default=None),
+    firebase_media_urls: Optional[str] = Form(default=None),
     photo: Optional[UploadFile] = File(default=None),
+    video: Optional[UploadFile] = File(default=None),
+    media: Optional[List[UploadFile]] = File(default=None),
     supporting_document: Optional[UploadFile] = File(default=None),
     user: User = Depends(require_roles(["CITIZEN", "ADMINISTRATOR"])),
     db: Session = Depends(get_db),
 ):
+    require_firebase_if_selected()
+    cloud_media_items = _parse_firebase_media_urls(firebase_media_urls)
+
+    # Validate & persist uploaded media BEFORE creating the grievance row
+    saved_entries: list[tuple[str, str | None, str, str]] = []
+    if photo and photo.filename:
+        saved_path, storage_url, mime = await _store_evidence_upload(photo)
+        saved_entries.append((saved_path, storage_url, mime, (caption or "Resident live capture / initial photo").strip()))
+    if video and video.filename:
+        saved_path, storage_url, mime = await _store_evidence_upload(video)
+        saved_entries.append((saved_path, storage_url, mime, (caption or f"Resident video evidence: {video.filename}").strip()))
+    for item in media or []:
+        if item and item.filename:
+            saved_path, storage_url, mime = await _store_evidence_upload(item)
+            label = "video" if mime.startswith("video/") else "media"
+            saved_entries.append((saved_path, storage_url, mime, (caption or f"Resident {label} evidence: {item.filename}").strip()))
+    if supporting_document and supporting_document.filename:
+        saved_doc, doc_url, doc_mime = await _store_evidence_upload(supporting_document)
+        saved_entries.append((saved_doc, doc_url, doc_mime, f"Supporting document: {supporting_document.filename}"))
+
     now = utc_now_iso()
     g = Grievance(
         id=new_uuid(),
@@ -653,50 +1103,54 @@ async def create_citizen_grievance(
     db.add(g)
     db.flush()
 
-    if photo and photo.filename:
-        saved_path, mime = await _save_upload(photo)
-        db.add(
-            EvidenceUpload(
-                id=new_uuid(),
-                grievance_id=g.id,
-                role="RESIDENT_INITIAL",
-                uploader_id=user.id,
-                uploader_name=user.full_name,
-                uploader_role=user.role,
-                file_path=saved_path,
-                mime_type=mime,
-                caption=(caption or "Resident live capture / initial photo").strip(),
-                latitude=latitude,
-                longitude=longitude,
-                gps_accuracy_m=gps_accuracy_m,
-                side_of_road=g.side_of_road,
-                gate_label=g.gate_label,
-                captured_at=captured_at or now,
-                uploaded_at=now,
-            )
+    created_evidence: list[EvidenceUpload] = []
+    for saved_path, storage_url, mime, item_caption in saved_entries:
+        ev = EvidenceUpload(
+            id=new_uuid(),
+            grievance_id=g.id,
+            role="RESIDENT_INITIAL",
+            uploader_id=user.id,
+            uploader_name=user.full_name,
+            uploader_role=user.role,
+            file_path=saved_path,
+            storage_url=storage_url,
+            mime_type=mime,
+            media_type=mime,
+            caption=item_caption,
+            latitude=latitude,
+            longitude=longitude,
+            gps_accuracy_m=gps_accuracy_m,
+            side_of_road=g.side_of_road,
+            gate_label=g.gate_label,
+            captured_at=captured_at or now,
+            uploaded_at=now,
         )
-    if supporting_document and supporting_document.filename:
-        saved_doc, doc_mime = await _save_upload(supporting_document)
-        db.add(
-            EvidenceUpload(
-                id=new_uuid(),
-                grievance_id=g.id,
-                role="RESIDENT_INITIAL",
-                uploader_id=user.id,
-                uploader_name=user.full_name,
-                uploader_role=user.role,
-                file_path=saved_doc,
-                mime_type=doc_mime,
-                caption=f"Supporting document: {supporting_document.filename}",
-                latitude=latitude,
-                longitude=longitude,
-                gps_accuracy_m=gps_accuracy_m,
-                side_of_road=g.side_of_road,
-                gate_label=g.gate_label,
-                captured_at=now,
-                uploaded_at=now,
-            )
+        db.add(ev)
+        created_evidence.append(ev)
+
+    for cm in cloud_media_items:
+        ev = EvidenceUpload(
+            id=new_uuid(),
+            grievance_id=g.id,
+            role="RESIDENT_INITIAL",
+            uploader_id=user.id,
+            uploader_name=user.full_name,
+            uploader_role=user.role,
+            file_path=cm.url,
+            storage_url=cm.url,
+            mime_type=cm.media_type[:80],
+            media_type=cm.media_type,
+            caption=(caption or cm.filename or "Firebase cloud evidence").strip(),
+            latitude=latitude,
+            longitude=longitude,
+            gps_accuracy_m=gps_accuracy_m,
+            side_of_road=g.side_of_road,
+            gate_label=g.gate_label,
+            captured_at=captured_at or now,
+            uploaded_at=now,
         )
+        db.add(ev)
+        created_evidence.append(ev)
 
     append_audit_log(
         db,
@@ -707,12 +1161,21 @@ async def create_citizen_grievance(
         None,
         "OPEN",
         rationale=f"Submitted with GPS {latitude:.6f}, {longitude:.6f}.",
-        metadata={"gps_accuracy_m": gps_accuracy_m, "gate_label": g.gate_label},
+        metadata={
+            "gps_accuracy_m": gps_accuracy_m,
+            "gate_label": g.gate_label,
+            "evidence_count": len(created_evidence),
+            "firebase_media_count": len(cloud_media_items),
+        },
     )
     db.commit()
 
     await run_intake_pipeline(db, g)
-    return _build_detail(db, g.id)
+    detail = _build_detail(db, g.id)
+    maybe_mirror_grievance(detail["grievance"])
+    for ev_item in detail["evidence_uploads"]:
+        maybe_mirror_evidence(ev_item)
+    return detail
 
 
 @app.post("/api/citizen/grievances/{grievance_id}/confirm")
@@ -760,21 +1223,35 @@ async def citizen_dispute(
     gps_accuracy_m: Optional[float] = Form(default=None),
     side_of_road: str = Form(default="UNCERTAIN"),
     gate_label: Optional[str] = Form(default=None),
+    firebase_media_urls: Optional[str] = Form(default=None),
     photo: Optional[UploadFile] = File(default=None),
+    video: Optional[UploadFile] = File(default=None),
+    media: Optional[List[UploadFile]] = File(default=None),
     user: User = Depends(require_roles(["CITIZEN", "ADMINISTRATOR"])),
     db: Session = Depends(get_db),
 ):
+    require_firebase_if_selected()
     g = db.get(Grievance, grievance_id)
     if not g:
         return api_error_response(404, "NOT_FOUND", "Grievance not found.")
+    cloud_media_items = _parse_firebase_media_urls(firebase_media_urls)
     prev_status = g.status
     prev_conclusion = g.current_conclusion
     now = utc_now_iso()
     trigger_ev: EvidenceUpload | None = None
 
+    upload_candidates: list[UploadFile] = []
     if photo and photo.filename:
-        saved_path, mime = await _save_upload(photo)
-        trigger_ev = EvidenceUpload(
+        upload_candidates.append(photo)
+    if video and video.filename:
+        upload_candidates.append(video)
+    for item in media or []:
+        if item and item.filename:
+            upload_candidates.append(item)
+
+    for up in upload_candidates:
+        saved_path, storage_url, mime = await _store_evidence_upload(up)
+        ev = EvidenceUpload(
             id=new_uuid(),
             grievance_id=g.id,
             role="RESIDENT_DISPUTE",
@@ -782,7 +1259,9 @@ async def citizen_dispute(
             uploader_name=user.full_name,
             uploader_role=user.role,
             file_path=saved_path,
+            storage_url=storage_url,
             mime_type=mime,
+            media_type=mime,
             caption=description.strip(),
             latitude=latitude if latitude is not None else g.latitude,
             longitude=longitude if longitude is not None else g.longitude,
@@ -792,7 +1271,35 @@ async def citizen_dispute(
             captured_at=now,
             uploaded_at=now,
         )
-        db.add(trigger_ev)
+        db.add(ev)
+        if trigger_ev is None:
+            trigger_ev = ev
+
+    for cm in cloud_media_items:
+        ev = EvidenceUpload(
+            id=new_uuid(),
+            grievance_id=g.id,
+            role="RESIDENT_DISPUTE",
+            uploader_id=user.id,
+            uploader_name=user.full_name,
+            uploader_role=user.role,
+            file_path=cm.url,
+            storage_url=cm.url,
+            mime_type=cm.media_type[:80],
+            media_type=cm.media_type,
+            caption=description.strip(),
+            latitude=latitude if latitude is not None else g.latitude,
+            longitude=longitude if longitude is not None else g.longitude,
+            gps_accuracy_m=gps_accuracy_m,
+            side_of_road=(side_of_road or "UNCERTAIN").upper(),
+            gate_label=(gate_label or "").strip() or None,
+            captured_at=now,
+            uploaded_at=now,
+        )
+        db.add(ev)
+        if trigger_ev is None:
+            trigger_ev = ev
+    if trigger_ev is not None:
         db.flush()
 
     geo_cmp = geo_check(
@@ -914,6 +1421,100 @@ async def dept_reject(
     return _build_detail(db, g.id)
 
 
+async def _attach_dept_evidence_items(
+    db: Session,
+    g: Grievance,
+    user: User,
+    role: str,
+    note: str,
+    side_of_road: Optional[str],
+    gate_label: Optional[str],
+    latitude: Optional[float],
+    longitude: Optional[float],
+    photo: Optional[UploadFile],
+    video: Optional[UploadFile],
+    media: Optional[List[UploadFile]],
+    storage_url: Optional[str],
+    media_type: Optional[str],
+    filename: Optional[str],
+    now: str,
+) -> list[EvidenceUpload]:
+    created: list[EvidenceUpload] = []
+    candidates: list[UploadFile] = []
+    if photo and photo.filename:
+        candidates.append(photo)
+    if video and video.filename:
+        candidates.append(video)
+    for item in media or []:
+        if item and item.filename:
+            candidates.append(item)
+
+    for up in candidates:
+        saved_path, cloud_url, mime = await _store_evidence_upload(up)
+        ev = EvidenceUpload(
+            id=new_uuid(),
+            grievance_id=g.id,
+            role=role,
+            uploader_id=user.id,
+            uploader_name=user.full_name,
+            uploader_role=user.role,
+            file_path=saved_path,
+            storage_url=cloud_url,
+            mime_type=mime,
+            media_type=mime,
+            caption=note.strip(),
+            latitude=latitude if latitude is not None else g.latitude,
+            longitude=longitude if longitude is not None else g.longitude,
+            side_of_road=(side_of_road or g.side_of_road).upper(),
+            gate_label=(gate_label or g.gate_label or "").strip() or None,
+            captured_at=now,
+            uploaded_at=now,
+        )
+        db.add(ev)
+        created.append(ev)
+
+    if storage_url and storage_url.strip():
+        try:
+            item_model = FirebaseMediaItem(
+                url=storage_url,
+                media_type=(media_type or "application/octet-stream").strip(),
+                filename=filename,
+            )
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "error": {
+                        "code": "INVALID_STORAGE_URL",
+                        "message": "storage_url must be a valid https:// Firebase Storage URL.",
+                        "details": {"errors": exc.errors()},
+                    }
+                },
+            )
+        ev = EvidenceUpload(
+            id=new_uuid(),
+            grievance_id=g.id,
+            role=role,
+            uploader_id=user.id,
+            uploader_name=user.full_name,
+            uploader_role=user.role,
+            file_path=item_model.url,
+            storage_url=item_model.url,
+            mime_type=item_model.media_type[:80],
+            media_type=item_model.media_type,
+            caption=note.strip() or (item_model.filename or "Department cloud evidence"),
+            latitude=latitude if latitude is not None else g.latitude,
+            longitude=longitude if longitude is not None else g.longitude,
+            side_of_road=(side_of_road or g.side_of_road).upper(),
+            gate_label=(gate_label or g.gate_label or "").strip() or None,
+            captured_at=now,
+            uploaded_at=now,
+        )
+        db.add(ev)
+        created.append(ev)
+    return created
+
+
 @app.post("/api/department/grievances/{grievance_id}/progress")
 async def dept_progress(
     grievance_id: str,
@@ -922,10 +1523,16 @@ async def dept_progress(
     gate_label: Optional[str] = Form(default=None),
     latitude: Optional[float] = Form(default=None),
     longitude: Optional[float] = Form(default=None),
+    storage_url: Optional[str] = Form(default=None),
+    media_type: Optional[str] = Form(default=None),
+    filename: Optional[str] = Form(default=None),
     photo: Optional[UploadFile] = File(default=None),
+    video: Optional[UploadFile] = File(default=None),
+    media: Optional[List[UploadFile]] = File(default=None),
     user: User = Depends(require_roles(["DEPARTMENT_OFFICIAL", "ADMINISTRATOR"])),
     db: Session = Depends(get_db),
 ):
+    require_firebase_if_selected()
     g = db.get(Grievance, grievance_id)
     if not g:
         return api_error_response(404, "NOT_FOUND", "Grievance not found.")
@@ -935,30 +1542,16 @@ async def dept_progress(
         g.status = "IN_PROGRESS"
         g.dept_ack_status = "ACCEPTED"
     g.updated_at = now
-    if photo and photo.filename:
-        saved_path, mime = await _save_upload(photo)
-        db.add(
-            EvidenceUpload(
-                id=new_uuid(),
-                grievance_id=g.id,
-                role="DEPT_PROGRESS",
-                uploader_id=user.id,
-                uploader_name=user.full_name,
-                uploader_role=user.role,
-                file_path=saved_path,
-                mime_type=mime,
-                caption=note.strip(),
-                latitude=latitude if latitude is not None else g.latitude,
-                longitude=longitude if longitude is not None else g.longitude,
-                side_of_road=(side_of_road or g.side_of_road).upper(),
-                gate_label=(gate_label or g.gate_label or "").strip() or None,
-                captured_at=now,
-                uploaded_at=now,
-            )
-        )
+    created = await _attach_dept_evidence_items(
+        db, g, user, "DEPT_PROGRESS", note, side_of_road, gate_label,
+        latitude, longitude, photo, video, media, storage_url, media_type, filename, now,
+    )
     append_audit_log(db, g.id, user.id, user.role, "DEPT_PROGRESS_UPDATE", prev, g.status, note.strip())
     db.commit()
-    return _build_detail(db, g.id)
+    detail = _build_detail(db, g.id)
+    for ev_obj in created:
+        maybe_mirror_evidence(_serialize_evidence(ev_obj))
+    return detail
 
 
 @app.post("/api/department/grievances/{grievance_id}/completion-evidence")
@@ -969,36 +1562,25 @@ async def dept_completion_evidence(
     gate_label: Optional[str] = Form(default=None),
     latitude: Optional[float] = Form(default=None),
     longitude: Optional[float] = Form(default=None),
+    storage_url: Optional[str] = Form(default=None),
+    media_type: Optional[str] = Form(default=None),
+    filename: Optional[str] = Form(default=None),
     photo: Optional[UploadFile] = File(default=None),
+    video: Optional[UploadFile] = File(default=None),
+    media: Optional[List[UploadFile]] = File(default=None),
     user: User = Depends(require_roles(["DEPARTMENT_OFFICIAL", "ADMINISTRATOR"])),
     db: Session = Depends(get_db),
 ):
+    require_firebase_if_selected()
     g = db.get(Grievance, grievance_id)
     if not g:
         return api_error_response(404, "NOT_FOUND", "Grievance not found.")
     now = utc_now_iso()
     prev = g.status
-    ev_obj: EvidenceUpload | None = None
-    if photo and photo.filename:
-        saved_path, mime = await _save_upload(photo)
-        ev_obj = EvidenceUpload(
-            id=new_uuid(),
-            grievance_id=g.id,
-            role="DEPT_COMPLETION",
-            uploader_id=user.id,
-            uploader_name=user.full_name,
-            uploader_role=user.role,
-            file_path=saved_path,
-            mime_type=mime,
-            caption=note.strip(),
-            latitude=latitude if latitude is not None else g.latitude,
-            longitude=longitude if longitude is not None else g.longitude,
-            side_of_road=(side_of_road or g.side_of_road).upper(),
-            gate_label=(gate_label or "").strip() or None,
-            captured_at=now,
-            uploaded_at=now,
-        )
-        db.add(ev_obj)
+    created = await _attach_dept_evidence_items(
+        db, g, user, "DEPT_COMPLETION", note, side_of_road, gate_label,
+        latitude, longitude, photo, video, media, storage_url, media_type, filename, now,
+    )
 
     # RED LINE: NEVER auto-CLOSED!
     g.status = "PENDING_VERIFICATION"
@@ -1014,7 +1596,7 @@ async def dept_completion_evidence(
         prev,
         "PENDING_VERIFICATION",
         note.strip(),
-        metadata={"official_lock": True},
+        metadata={"official_lock": True, "evidence_count": len(created)},
     )
     push_notification(
         db,
@@ -1033,7 +1615,70 @@ async def dept_completion_evidence(
         .all()
     )
     await run_verification_pipeline(db, g, all_ev, note.strip())
-    return _build_detail(db, g.id)
+    detail = _build_detail(db, g.id)
+    for ev_obj in created:
+        maybe_mirror_evidence(_serialize_evidence(ev_obj))
+    return detail
+
+
+@app.post("/api/department/grievances/{grievance_id}/evidence")
+async def dept_evidence_upload(
+    grievance_id: str,
+    note: str = Form(default="Department evidence uploaded."),
+    evidence_role: str = Form(default="DEPT_COMPLETION"),
+    side_of_road: Optional[str] = Form(default=None),
+    gate_label: Optional[str] = Form(default=None),
+    latitude: Optional[float] = Form(default=None),
+    longitude: Optional[float] = Form(default=None),
+    storage_url: Optional[str] = Form(default=None),
+    media_type: Optional[str] = Form(default=None),
+    filename: Optional[str] = Form(default=None),
+    photo: Optional[UploadFile] = File(default=None),
+    video: Optional[UploadFile] = File(default=None),
+    media: Optional[List[UploadFile]] = File(default=None),
+    user: User = Depends(require_roles(["DEPARTMENT_OFFICIAL", "ADMINISTRATOR"])),
+    db: Session = Depends(get_db),
+):
+    role_norm = (evidence_role or "DEPT_COMPLETION").strip().upper()
+    if role_norm not in ("DEPT_PROGRESS", "DEPT_COMPLETION"):
+        return api_error_response(
+            400,
+            "INVALID_EVIDENCE_ROLE",
+            "evidence_role must be DEPT_PROGRESS or DEPT_COMPLETION.",
+        )
+    if role_norm == "DEPT_PROGRESS":
+        return await dept_progress(
+            grievance_id=grievance_id,
+            note=note,
+            side_of_road=side_of_road,
+            gate_label=gate_label,
+            latitude=latitude,
+            longitude=longitude,
+            storage_url=storage_url,
+            media_type=media_type,
+            filename=filename,
+            photo=photo,
+            video=video,
+            media=media,
+            user=user,
+            db=db,
+        )
+    return await dept_completion_evidence(
+        grievance_id=grievance_id,
+        note=note,
+        side_of_road=side_of_road or "UNCERTAIN",
+        gate_label=gate_label,
+        latitude=latitude,
+        longitude=longitude,
+        storage_url=storage_url,
+        media_type=media_type,
+        filename=filename,
+        photo=photo,
+        video=video,
+        media=media,
+        user=user,
+        db=db,
+    )
 
 
 # ---------------------------------------------------------------------------

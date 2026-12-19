@@ -1,0 +1,556 @@
+import type { IndianState } from './types';
+
+function slug(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function makeCity(
+  stateCode: string,
+  cityName: string,
+  authorities: Array<{ id?: string; name: string; type?: 'Municipal Corporation' | 'Municipal Council' | 'Nagar Panchayat' | 'Cantonment Board' | 'Town Committee' }>,
+) {
+  return {
+    name: cityName,
+    authorities: authorities.map((a) => ({
+      id: a.id ?? `${stateCode.toLowerCase()}-${slug(cityName)}-${slug(a.name)}`,
+      name: a.name,
+      type: a.type ?? 'Municipal Corporation',
+    })),
+  };
+}
+
+/**
+ * Comprehensive dataset covering all 28 Indian States and 8 Union Territories,
+ * major districts, cities, and municipal authorities.
+ * For verified ward lists, see `verifiedWards.ts`.
+ */
+export const INDIA_STATES_AND_UTS: IndianState[] = [
+  // ======================== 28 STATES ========================
+  {
+    code: 'AP',
+    name: 'Andhra Pradesh',
+    type: 'STATE',
+    districts: [
+      { name: 'Visakhapatnam', cities: [makeCity('AP', 'Visakhapatnam', [{ name: 'Greater Visakhapatnam Municipal Corporation (GVMC)' }])] },
+      { name: 'NTR', cities: [makeCity('AP', 'Vijayawada', [{ name: 'Vijayawada Municipal Corporation (VMC)' }])] },
+      { name: 'Guntur', cities: [makeCity('AP', 'Guntur', [{ name: 'Guntur Municipal Corporation' }])] },
+      { name: 'Tirupati', cities: [makeCity('AP', 'Tirupati', [{ name: 'Tirupati Municipal Corporation' }])] },
+      { name: 'Kurnool', cities: [makeCity('AP', 'Kurnool', [{ name: 'Kurnool Municipal Corporation' }])] },
+      { name: 'East Godavari', cities: [makeCity('AP', 'Rajamahendravaram', [{ name: 'Rajamahendravaram Municipal Corporation' }])] },
+      { name: 'Kakinada', cities: [makeCity('AP', 'Kakinada', [{ name: 'Kakinada Municipal Corporation' }])] },
+      { name: 'Nellore', cities: [makeCity('AP', 'Nellore', [{ name: 'Nellore Municipal Corporation' }])] },
+      { name: 'Anantapur', cities: [makeCity('AP', 'Anantapur', [{ name: 'Anantapur Municipal Corporation' }])] },
+      { name: 'YSR Kadapa', cities: [makeCity('AP', 'Kadapa', [{ name: 'Kadapa Municipal Corporation' }])] },
+      { name: 'Eluru', cities: [makeCity('AP', 'Eluru', [{ name: 'Eluru Municipal Corporation' }])] },
+      { name: 'Prakasam', cities: [makeCity('AP', 'Ongole', [{ name: 'Ongole Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'AR',
+    name: 'Arunachal Pradesh',
+    type: 'STATE',
+    districts: [
+      { name: 'Papum Pare', cities: [makeCity('AR', 'Itanagar', [{ name: 'Itanagar Municipal Corporation (IMC)' }])] },
+      { name: 'East Siang', cities: [makeCity('AR', 'Pasighat', [{ name: 'Pasighat Municipal Council', type: 'Municipal Council' }])] },
+      { name: 'Tawang', cities: [makeCity('AR', 'Tawang', [{ name: 'Tawang Town Committee', type: 'Town Committee' }])] },
+      { name: 'Lower Subansiri', cities: [makeCity('AR', 'Ziro', [{ name: 'Ziro Urban Local Body', type: 'Town Committee' }])] },
+    ],
+  },
+  {
+    code: 'AS',
+    name: 'Assam',
+    type: 'STATE',
+    districts: [
+      { name: 'Kamrup Metropolitan', cities: [makeCity('AS', 'Guwahati', [{ name: 'Guwahati Municipal Corporation (GMC)' }])] },
+      { name: 'Cachar', cities: [makeCity('AS', 'Silchar', [{ name: 'Silchar Municipal Corporation' }])] },
+      { name: 'Dibrugarh', cities: [makeCity('AS', 'Dibrugarh', [{ name: 'Dibrugarh Municipal Corporation' }])] },
+      { name: 'Jorhat', cities: [makeCity('AS', 'Jorhat', [{ name: 'Jorhat Municipal Board', type: 'Municipal Council' }])] },
+      { name: 'Nagaon', cities: [makeCity('AS', 'Nagaon', [{ name: 'Nagaon Municipal Board', type: 'Municipal Council' }])] },
+      { name: 'Sonitpur', cities: [makeCity('AS', 'Tezpur', [{ name: 'Tezpur Municipal Board', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'BR',
+    name: 'Bihar',
+    type: 'STATE',
+    districts: [
+      { name: 'Patna', cities: [makeCity('BR', 'Patna', [{ name: 'Patna Municipal Corporation (PMC)' }])] },
+      { name: 'Gaya', cities: [makeCity('BR', 'Gaya', [{ name: 'Gaya Municipal Corporation' }])] },
+      { name: 'Bhagalpur', cities: [makeCity('BR', 'Bhagalpur', [{ name: 'Bhagalpur Municipal Corporation' }])] },
+      { name: 'Muzaffarpur', cities: [makeCity('BR', 'Muzaffarpur', [{ name: 'Muzaffarpur Municipal Corporation' }])] },
+      { name: 'Purnia', cities: [makeCity('BR', 'Purnia', [{ name: 'Purnia Municipal Corporation' }])] },
+      { name: 'Darbhanga', cities: [makeCity('BR', 'Darbhanga', [{ name: 'Darbhanga Municipal Corporation' }])] },
+      { name: 'Begusarai', cities: [makeCity('BR', 'Begusarai', [{ name: 'Begusarai Municipal Corporation' }])] },
+      { name: 'Bhojpur', cities: [makeCity('BR', 'Arrah', [{ name: 'Arrah Municipal Corporation' }])] },
+      { name: 'Munger', cities: [makeCity('BR', 'Munger', [{ name: 'Munger Municipal Corporation' }])] },
+      { name: 'Katihar', cities: [makeCity('BR', 'Katihar', [{ name: 'Katihar Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'CG',
+    name: 'Chhattisgarh',
+    type: 'STATE',
+    districts: [
+      { name: 'Raipur', cities: [makeCity('CG', 'Raipur', [{ name: 'Raipur Municipal Corporation (RMC)' }])] },
+      { name: 'Bilaspur', cities: [makeCity('CG', 'Bilaspur', [{ name: 'Bilaspur Municipal Corporation' }])] },
+      {
+        name: 'Durg',
+        cities: [
+          makeCity('CG', 'Bhilai', [{ name: 'Bhilai Municipal Corporation' }]),
+          makeCity('CG', 'Durg', [{ name: 'Durg Municipal Corporation' }]),
+        ],
+      },
+      { name: 'Korba', cities: [makeCity('CG', 'Korba', [{ name: 'Korba Municipal Corporation' }])] },
+      { name: 'Rajnandgaon', cities: [makeCity('CG', 'Rajnandgaon', [{ name: 'Rajnandgaon Municipal Corporation' }])] },
+      { name: 'Surguja', cities: [makeCity('CG', 'Ambikapur', [{ name: 'Ambikapur Municipal Corporation' }])] },
+      { name: 'Bastar', cities: [makeCity('CG', 'Jagdalpur', [{ name: 'Jagdalpur Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'GA',
+    name: 'Goa',
+    type: 'STATE',
+    districts: [
+      {
+        name: 'North Goa',
+        cities: [
+          makeCity('GA', 'Panaji', [{ name: 'Corporation of the City of Panaji (CCP)' }]),
+          makeCity('GA', 'Mapusa', [{ name: 'Mapusa Municipal Council', type: 'Municipal Council' }]),
+        ],
+      },
+      {
+        name: 'South Goa',
+        cities: [
+          makeCity('GA', 'Margao', [{ name: 'Margao Municipal Council', type: 'Municipal Council' }]),
+          makeCity('GA', 'Vasco da Gama', [{ name: 'Mormugao Municipal Council', type: 'Municipal Council' }]),
+          makeCity('GA', 'Ponda', [{ name: 'Ponda Municipal Council', type: 'Municipal Council' }]),
+        ],
+      },
+    ],
+  },
+  {
+    code: 'GJ',
+    name: 'Gujarat',
+    type: 'STATE',
+    districts: [
+      { name: 'Ahmedabad', cities: [makeCity('GJ', 'Ahmedabad', [{ name: 'Ahmedabad Municipal Corporation (AMC)' }])] },
+      { name: 'Surat', cities: [makeCity('GJ', 'Surat', [{ id: 'gj-surat-smc', name: 'Surat Municipal Corporation (SMC)' }])] },
+      { name: 'Vadodara', cities: [makeCity('GJ', 'Vadodara', [{ name: 'Vadodara Municipal Corporation (VMC)' }])] },
+      { name: 'Rajkot', cities: [makeCity('GJ', 'Rajkot', [{ name: 'Rajkot Municipal Corporation (RMC)' }])] },
+      { name: 'Bhavnagar', cities: [makeCity('GJ', 'Bhavnagar', [{ name: 'Bhavnagar Municipal Corporation' }])] },
+      { name: 'Jamnagar', cities: [makeCity('GJ', 'Jamnagar', [{ name: 'Jamnagar Municipal Corporation' }])] },
+      { name: 'Gandhinagar', cities: [makeCity('GJ', 'Gandhinagar', [{ name: 'Gandhinagar Municipal Corporation (GMC)' }])] },
+      { name: 'Junagadh', cities: [makeCity('GJ', 'Junagadh', [{ name: 'Junagadh Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'HR',
+    name: 'Haryana',
+    type: 'STATE',
+    districts: [
+      { name: 'Gurugram', cities: [makeCity('HR', 'Gurugram', [{ name: 'Municipal Corporation of Gurugram (MCG)' }])] },
+      { name: 'Faridabad', cities: [makeCity('HR', 'Faridabad', [{ name: 'Municipal Corporation of Faridabad (MCF)' }])] },
+      { name: 'Panipat', cities: [makeCity('HR', 'Panipat', [{ name: 'Municipal Corporation Panipat' }])] },
+      { name: 'Ambala', cities: [makeCity('HR', 'Ambala', [{ name: 'Municipal Corporation Ambala' }])] },
+      { name: 'Karnal', cities: [makeCity('HR', 'Karnal', [{ name: 'Municipal Corporation Karnal' }])] },
+      { name: 'Rohtak', cities: [makeCity('HR', 'Rohtak', [{ name: 'Municipal Corporation Rohtak' }])] },
+      { name: 'Hisar', cities: [makeCity('HR', 'Hisar', [{ name: 'Municipal Corporation Hisar' }])] },
+      { name: 'Panchkula', cities: [makeCity('HR', 'Panchkula', [{ name: 'Municipal Corporation Panchkula' }])] },
+      { name: 'Sonipat', cities: [makeCity('HR', 'Sonipat', [{ name: 'Municipal Corporation Sonipat' }])] },
+      { name: 'Yamunanagar', cities: [makeCity('HR', 'Yamunanagar', [{ name: 'Municipal Corporation Yamunanagar-Jagadhri' }])] },
+    ],
+  },
+  {
+    code: 'HP',
+    name: 'Himachal Pradesh',
+    type: 'STATE',
+    districts: [
+      { name: 'Shimla', cities: [makeCity('HP', 'Shimla', [{ name: 'Municipal Corporation Shimla' }])] },
+      { name: 'Kangra', cities: [makeCity('HP', 'Dharamshala', [{ name: 'Municipal Corporation Dharamshala' }])] },
+      { name: 'Mandi', cities: [makeCity('HP', 'Mandi', [{ name: 'Municipal Corporation Mandi' }])] },
+      { name: 'Solan', cities: [makeCity('HP', 'Solan', [{ name: 'Municipal Corporation Solan' }])] },
+      { name: 'Sirmaur', cities: [makeCity('HP', 'Nahan', [{ name: 'Municipal Council Nahan', type: 'Municipal Council' }])] },
+      { name: 'Kullu', cities: [makeCity('HP', 'Kullu', [{ name: 'Municipal Council Kullu', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'JH',
+    name: 'Jharkhand',
+    type: 'STATE',
+    districts: [
+      { name: 'Ranchi', cities: [makeCity('JH', 'Ranchi', [{ name: 'Ranchi Municipal Corporation (RMC)' }])] },
+      { name: 'East Singhbhum', cities: [makeCity('JH', 'Jamshedpur', [{ name: 'Jamshedpur Notified Area Committee (JNAC)', type: 'Municipal Council' }])] },
+      { name: 'Dhanbad', cities: [makeCity('JH', 'Dhanbad', [{ name: 'Dhanbad Municipal Corporation' }])] },
+      { name: 'Bokaro', cities: [makeCity('JH', 'Chas', [{ name: 'Chas Municipal Corporation' }])] },
+      { name: 'Deoghar', cities: [makeCity('JH', 'Deoghar', [{ name: 'Deoghar Municipal Corporation' }])] },
+      { name: 'Hazaribagh', cities: [makeCity('JH', 'Hazaribagh', [{ name: 'Hazaribagh Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'KA',
+    name: 'Karnataka',
+    type: 'STATE',
+    districts: [
+      { name: 'Bengaluru Urban', cities: [makeCity('KA', 'Bengaluru', [{ id: 'ka-bengaluru-bbmp', name: 'Bruhat Bengaluru Mahanagara Palike (BBMP)' }])] },
+      { name: 'Mysuru', cities: [makeCity('KA', 'Mysuru', [{ name: 'Mysuru City Corporation (MCC)' }])] },
+      { name: 'Dharwad', cities: [makeCity('KA', 'Hubballi-Dharwad', [{ name: 'Hubballi-Dharwad Municipal Corporation (HDMC)' }])] },
+      { name: 'Dakshina Kannada', cities: [makeCity('KA', 'Mangaluru', [{ name: 'Mangaluru City Corporation (MCC)' }])] },
+      { name: 'Belagavi', cities: [makeCity('KA', 'Belagavi', [{ name: 'Belagavi City Corporation' }])] },
+      { name: 'Kalaburagi', cities: [makeCity('KA', 'Kalaburagi', [{ name: 'Kalaburagi City Corporation' }])] },
+      { name: 'Davanagere', cities: [makeCity('KA', 'Davanagere', [{ name: 'Davanagere City Corporation' }])] },
+      { name: 'Ballari', cities: [makeCity('KA', 'Ballari', [{ name: 'Ballari City Corporation' }])] },
+      { name: 'Shivamogga', cities: [makeCity('KA', 'Shivamogga', [{ name: 'Shivamogga City Corporation' }])] },
+      { name: 'Tumakuru', cities: [makeCity('KA', 'Tumakuru', [{ name: 'Tumakuru City Corporation' }])] },
+      { name: 'Vijayapura', cities: [makeCity('KA', 'Vijayapura', [{ name: 'Vijayapura City Corporation' }])] },
+    ],
+  },
+  {
+    code: 'KL',
+    name: 'Kerala',
+    type: 'STATE',
+    districts: [
+      { name: 'Thiruvananthapuram', cities: [makeCity('KL', 'Thiruvananthapuram', [{ name: 'Thiruvananthapuram Municipal Corporation' }])] },
+      { name: 'Ernakulam', cities: [makeCity('KL', 'Kochi', [{ name: 'Kochi Municipal Corporation' }])] },
+      { name: 'Kozhikode', cities: [makeCity('KL', 'Kozhikode', [{ name: 'Kozhikode Municipal Corporation' }])] },
+      { name: 'Thrissur', cities: [makeCity('KL', 'Thrissur', [{ name: 'Thrissur Municipal Corporation' }])] },
+      { name: 'Kollam', cities: [makeCity('KL', 'Kollam', [{ name: 'Kollam Municipal Corporation' }])] },
+      { name: 'Kannur', cities: [makeCity('KL', 'Kannur', [{ name: 'Kannur Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'MP',
+    name: 'Madhya Pradesh',
+    type: 'STATE',
+    districts: [
+      { name: 'Indore', cities: [makeCity('MP', 'Indore', [{ name: 'Indore Municipal Corporation (IMC)' }])] },
+      { name: 'Bhopal', cities: [makeCity('MP', 'Bhopal', [{ name: 'Bhopal Municipal Corporation (BMC)' }])] },
+      { name: 'Jabalpur', cities: [makeCity('MP', 'Jabalpur', [{ name: 'Jabalpur Municipal Corporation (JMC)' }])] },
+      { name: 'Gwalior', cities: [makeCity('MP', 'Gwalior', [{ name: 'Gwalior Municipal Corporation' }])] },
+      { name: 'Ujjain', cities: [makeCity('MP', 'Ujjain', [{ name: 'Ujjain Municipal Corporation' }])] },
+      { name: 'Sagar', cities: [makeCity('MP', 'Sagar', [{ name: 'Sagar Municipal Corporation' }])] },
+      { name: 'Rewa', cities: [makeCity('MP', 'Rewa', [{ name: 'Rewa Municipal Corporation' }])] },
+      { name: 'Satna', cities: [makeCity('MP', 'Satna', [{ name: 'Satna Municipal Corporation' }])] },
+      { name: 'Dewas', cities: [makeCity('MP', 'Dewas', [{ name: 'Dewas Municipal Corporation' }])] },
+      { name: 'Ratlam', cities: [makeCity('MP', 'Ratlam', [{ name: 'Ratlam Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'MH',
+    name: 'Maharashtra',
+    type: 'STATE',
+    districts: [
+      { name: 'Mumbai City', cities: [makeCity('MH', 'Mumbai', [{ id: 'mh-mumbai-bmc', name: 'Brihanmumbai Municipal Corporation (BMC / MCGM)' }])] },
+      { name: 'Mumbai Suburban', cities: [makeCity('MH', 'Mumbai', [{ id: 'mh-mumbai-bmc', name: 'Brihanmumbai Municipal Corporation (BMC / MCGM)' }])] },
+      {
+        name: 'Pune',
+        cities: [
+          makeCity('MH', 'Pune', [{ id: 'mh-pune-pmc', name: 'Pune Municipal Corporation (PMC)' }]),
+          makeCity('MH', 'Pimpri-Chinchwad', [{ name: 'Pimpri-Chinchwad Municipal Corporation (PCMC)' }]),
+        ],
+      },
+      { name: 'Nagpur', cities: [makeCity('MH', 'Nagpur', [{ id: 'mh-nagpur-nmc', name: 'Nagpur Municipal Corporation (NMC)' }])] },
+      {
+        name: 'Thane',
+        cities: [
+          makeCity('MH', 'Thane', [{ name: 'Thane Municipal Corporation (TMC)' }]),
+          makeCity('MH', 'Navi Mumbai', [{ name: 'Navi Mumbai Municipal Corporation (NMMC)' }]),
+          makeCity('MH', 'Kalyan-Dombivli', [{ name: 'Kalyan-Dombivli Municipal Corporation (KDMC)' }]),
+          makeCity('MH', 'Mira-Bhayandar', [{ name: 'Mira-Bhayandar Municipal Corporation (MBMC)' }]),
+          makeCity('MH', 'Bhiwandi', [{ name: 'Bhiwandi-Nizampur Municipal Corporation (BNCMC)' }]),
+          makeCity('MH', 'Ulhasnagar', [{ name: 'Ulhasnagar Municipal Corporation (UMC)' }]),
+        ],
+      },
+      { name: 'Nashik', cities: [makeCity('MH', 'Nashik', [{ name: 'Nashik Municipal Corporation (NMC)' }])] },
+      { name: 'Chhatrapati Sambhajinagar', cities: [makeCity('MH', 'Chhatrapati Sambhajinagar', [{ name: 'Chhatrapati Sambhajinagar Municipal Corporation' }])] },
+      { name: 'Solapur', cities: [makeCity('MH', 'Solapur', [{ name: 'Solapur Municipal Corporation' }])] },
+      { name: 'Kolhapur', cities: [makeCity('MH', 'Kolhapur', [{ name: 'Kolhapur Municipal Corporation (KMC)' }])] },
+      { name: 'Amravati', cities: [makeCity('MH', 'Amravati', [{ name: 'Amravati Municipal Corporation' }])] },
+      { name: 'Nanded', cities: [makeCity('MH', 'Nanded', [{ name: 'Nanded-Waghala Municipal Corporation' }])] },
+      { name: 'Sangli', cities: [makeCity('MH', 'Sangli-Miraj-Kupwad', [{ name: 'Sangli-Miraj-Kupwad Municipal Corporation' }])] },
+      { name: 'Jalgaon', cities: [makeCity('MH', 'Jalgaon', [{ name: 'Jalgaon City Municipal Corporation' }])] },
+      { name: 'Akola', cities: [makeCity('MH', 'Akola', [{ name: 'Akola Municipal Corporation' }])] },
+      { name: 'Latur', cities: [makeCity('MH', 'Latur', [{ name: 'Latur Municipal Corporation' }])] },
+      { name: 'Ahilyanagar', cities: [makeCity('MH', 'Ahilyanagar', [{ name: 'Ahilyanagar Municipal Corporation' }])] },
+      { name: 'Chandrapur', cities: [makeCity('MH', 'Chandrapur', [{ name: 'Chandrapur City Municipal Corporation' }])] },
+      { name: 'Palghar', cities: [makeCity('MH', 'Vasai-Virar', [{ name: 'Vasai-Virar City Municipal Corporation (VVCMC)' }])] },
+      { name: 'Raigad', cities: [makeCity('MH', 'Panvel', [{ name: 'Panvel Municipal Corporation (PMC)' }])] },
+    ],
+  },
+  {
+    code: 'MN',
+    name: 'Manipur',
+    type: 'STATE',
+    districts: [
+      { name: 'Imphal West', cities: [makeCity('MN', 'Imphal', [{ name: 'Imphal Municipal Corporation (IMC)' }])] },
+      { name: 'Thoubal', cities: [makeCity('MN', 'Thoubal', [{ name: 'Thoubal Municipal Council', type: 'Municipal Council' }])] },
+      { name: 'Churachandpur', cities: [makeCity('MN', 'Churachandpur', [{ name: 'Churachandpur Urban Local Body', type: 'Town Committee' }])] },
+    ],
+  },
+  {
+    code: 'ML',
+    name: 'Meghalaya',
+    type: 'STATE',
+    districts: [
+      { name: 'East Khasi Hills', cities: [makeCity('ML', 'Shillong', [{ name: 'Shillong Municipal Board', type: 'Municipal Council' }])] },
+      { name: 'West Garo Hills', cities: [makeCity('ML', 'Tura', [{ name: 'Tura Municipal Board', type: 'Municipal Council' }])] },
+      { name: 'West Jaintia Hills', cities: [makeCity('ML', 'Jowai', [{ name: 'Jowai Municipal Board', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'MZ',
+    name: 'Mizoram',
+    type: 'STATE',
+    districts: [
+      { name: 'Aizawl', cities: [makeCity('MZ', 'Aizawl', [{ name: 'Aizawl Municipal Corporation (AMC)' }])] },
+      { name: 'Lunglei', cities: [makeCity('MZ', 'Lunglei', [{ name: 'Lunglei Municipal Council', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'NL',
+    name: 'Nagaland',
+    type: 'STATE',
+    districts: [
+      { name: 'Kohima', cities: [makeCity('NL', 'Kohima', [{ name: 'Kohima Municipal Council', type: 'Municipal Council' }])] },
+      { name: 'Dimapur', cities: [makeCity('NL', 'Dimapur', [{ name: 'Dimapur Municipal Council', type: 'Municipal Council' }])] },
+      { name: 'Mokokchung', cities: [makeCity('NL', 'Mokokchung', [{ name: 'Mokokchung Municipal Council', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'OD',
+    name: 'Odisha',
+    type: 'STATE',
+    districts: [
+      { name: 'Khordha', cities: [makeCity('OD', 'Bhubaneswar', [{ name: 'Bhubaneswar Municipal Corporation (BMC)' }])] },
+      { name: 'Cuttack', cities: [makeCity('OD', 'Cuttack', [{ name: 'Cuttack Municipal Corporation (CMC)' }])] },
+      { name: 'Sundargarh', cities: [makeCity('OD', 'Rourkela', [{ name: 'Rourkela Municipal Corporation' }])] },
+      { name: 'Ganjam', cities: [makeCity('OD', 'Berhampur', [{ name: 'Berhampur Municipal Corporation' }])] },
+      { name: 'Sambalpur', cities: [makeCity('OD', 'Sambalpur', [{ name: 'Sambalpur Municipal Corporation' }])] },
+      { name: 'Puri', cities: [makeCity('OD', 'Puri', [{ name: 'Puri Municipality', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'PB',
+    name: 'Punjab',
+    type: 'STATE',
+    districts: [
+      { name: 'Ludhiana', cities: [makeCity('PB', 'Ludhiana', [{ name: 'Municipal Corporation Ludhiana' }])] },
+      { name: 'Amritsar', cities: [makeCity('PB', 'Amritsar', [{ name: 'Municipal Corporation Amritsar' }])] },
+      { name: 'Jalandhar', cities: [makeCity('PB', 'Jalandhar', [{ name: 'Municipal Corporation Jalandhar' }])] },
+      { name: 'Patiala', cities: [makeCity('PB', 'Patiala', [{ name: 'Municipal Corporation Patiala' }])] },
+      { name: 'Bathinda', cities: [makeCity('PB', 'Bathinda', [{ name: 'Municipal Corporation Bathinda' }])] },
+      { name: 'SAS Nagar (Mohali)', cities: [makeCity('PB', 'Mohali', [{ name: 'Municipal Corporation SAS Nagar (Mohali)' }])] },
+      { name: 'Hoshiarpur', cities: [makeCity('PB', 'Hoshiarpur', [{ name: 'Municipal Corporation Hoshiarpur' }])] },
+      { name: 'Pathankot', cities: [makeCity('PB', 'Pathankot', [{ name: 'Municipal Corporation Pathankot' }])] },
+    ],
+  },
+  {
+    code: 'RJ',
+    name: 'Rajasthan',
+    type: 'STATE',
+    districts: [
+      {
+        name: 'Jaipur',
+        cities: [
+          makeCity('RJ', 'Jaipur', [
+            { name: 'Jaipur Municipal Corporation Greater' },
+            { name: 'Jaipur Municipal Corporation Heritage' },
+          ]),
+        ],
+      },
+      { name: 'Jodhpur', cities: [makeCity('RJ', 'Jodhpur', [{ name: 'Jodhpur Municipal Corporation' }])] },
+      { name: 'Kota', cities: [makeCity('RJ', 'Kota', [{ name: 'Kota Municipal Corporation' }])] },
+      { name: 'Udaipur', cities: [makeCity('RJ', 'Udaipur', [{ name: 'Udaipur Municipal Corporation' }])] },
+      { name: 'Ajmer', cities: [makeCity('RJ', 'Ajmer', [{ name: 'Ajmer Municipal Corporation' }])] },
+      { name: 'Bikaner', cities: [makeCity('RJ', 'Bikaner', [{ name: 'Bikaner Municipal Corporation' }])] },
+      { name: 'Bharatpur', cities: [makeCity('RJ', 'Bharatpur', [{ name: 'Bharatpur Municipal Corporation' }])] },
+      { name: 'Alwar', cities: [makeCity('RJ', 'Alwar', [{ name: 'Alwar Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'SK',
+    name: 'Sikkim',
+    type: 'STATE',
+    districts: [
+      { name: 'Gangtok', cities: [makeCity('SK', 'Gangtok', [{ name: 'Gangtok Municipal Corporation (GMC)' }])] },
+      { name: 'Namchi', cities: [makeCity('SK', 'Namchi', [{ name: 'Namchi Municipal Council', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'TN',
+    name: 'Tamil Nadu',
+    type: 'STATE',
+    districts: [
+      { name: 'Chennai', cities: [makeCity('TN', 'Chennai', [{ id: 'tn-chennai-gcc', name: 'Greater Chennai Corporation (GCC)' }])] },
+      { name: 'Coimbatore', cities: [makeCity('TN', 'Coimbatore', [{ name: 'Coimbatore City Municipal Corporation' }])] },
+      { name: 'Madurai', cities: [makeCity('TN', 'Madurai', [{ name: 'Madurai City Municipal Corporation' }])] },
+      { name: 'Tiruchirappalli', cities: [makeCity('TN', 'Tiruchirappalli', [{ name: 'Tiruchirappalli City Municipal Corporation' }])] },
+      { name: 'Salem', cities: [makeCity('TN', 'Salem', [{ name: 'Salem City Municipal Corporation' }])] },
+      { name: 'Tirunelveli', cities: [makeCity('TN', 'Tirunelveli', [{ name: 'Tirunelveli City Municipal Corporation' }])] },
+      { name: 'Erode', cities: [makeCity('TN', 'Erode', [{ name: 'Erode City Municipal Corporation' }])] },
+      { name: 'Vellore', cities: [makeCity('TN', 'Vellore', [{ name: 'Vellore City Municipal Corporation' }])] },
+      { name: 'Thoothukudi', cities: [makeCity('TN', 'Thoothukudi', [{ name: 'Thoothukudi City Municipal Corporation' }])] },
+      { name: 'Tiruppur', cities: [makeCity('TN', 'Tiruppur', [{ name: 'Tiruppur City Municipal Corporation' }])] },
+      { name: 'Thanjavur', cities: [makeCity('TN', 'Thanjavur', [{ name: 'Thanjavur City Municipal Corporation' }])] },
+      { name: 'Kancheepuram', cities: [makeCity('TN', 'Kancheepuram', [{ name: 'Kancheepuram City Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'TS',
+    name: 'Telangana',
+    type: 'STATE',
+    districts: [
+      { name: 'Hyderabad', cities: [makeCity('TS', 'Hyderabad', [{ name: 'Greater Hyderabad Municipal Corporation (GHMC)' }])] },
+      { name: 'Warangal', cities: [makeCity('TS', 'Warangal', [{ name: 'Greater Warangal Municipal Corporation (GWMC)' }])] },
+      { name: 'Nizamabad', cities: [makeCity('TS', 'Nizamabad', [{ name: 'Nizamabad Municipal Corporation' }])] },
+      { name: 'Karimnagar', cities: [makeCity('TS', 'Karimnagar', [{ name: 'Karimnagar Municipal Corporation' }])] },
+      { name: 'Khammam', cities: [makeCity('TS', 'Khammam', [{ name: 'Khammam Municipal Corporation' }])] },
+      { name: 'Nalgonda', cities: [makeCity('TS', 'Nalgonda', [{ name: 'Nalgonda Municipality', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'TR',
+    name: 'Tripura',
+    type: 'STATE',
+    districts: [
+      { name: 'West Tripura', cities: [makeCity('TR', 'Agartala', [{ name: 'Agartala Municipal Corporation (AMC)' }])] },
+      { name: 'Gomati', cities: [makeCity('TR', 'Udaipur', [{ name: 'Udaipur Municipal Council', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'UP',
+    name: 'Uttar Pradesh',
+    type: 'STATE',
+    districts: [
+      { name: 'Lucknow', cities: [makeCity('UP', 'Lucknow', [{ name: 'Lucknow Municipal Corporation (LMC)' }])] },
+      { name: 'Kanpur Nagar', cities: [makeCity('UP', 'Kanpur', [{ name: 'Kanpur Municipal Corporation' }])] },
+      { name: 'Agra', cities: [makeCity('UP', 'Agra', [{ name: 'Agra Municipal Corporation' }])] },
+      { name: 'Varanasi', cities: [makeCity('UP', 'Varanasi', [{ name: 'Varanasi Municipal Corporation' }])] },
+      { name: 'Prayagraj', cities: [makeCity('UP', 'Prayagraj', [{ name: 'Prayagraj Municipal Corporation' }])] },
+      { name: 'Ghaziabad', cities: [makeCity('UP', 'Ghaziabad', [{ name: 'Ghaziabad Municipal Corporation' }])] },
+      { name: 'Gautam Buddha Nagar', cities: [makeCity('UP', 'Noida', [{ name: 'Noida Authority', type: 'Municipal Corporation' }])] },
+      { name: 'Meerut', cities: [makeCity('UP', 'Meerut', [{ name: 'Meerut Municipal Corporation' }])] },
+      { name: 'Bareilly', cities: [makeCity('UP', 'Bareilly', [{ name: 'Bareilly Municipal Corporation' }])] },
+      { name: 'Aligarh', cities: [makeCity('UP', 'Aligarh', [{ name: 'Aligarh Municipal Corporation' }])] },
+      { name: 'Moradabad', cities: [makeCity('UP', 'Moradabad', [{ name: 'Moradabad Municipal Corporation' }])] },
+      { name: 'Gorakhpur', cities: [makeCity('UP', 'Gorakhpur', [{ name: 'Gorakhpur Municipal Corporation' }])] },
+      { name: 'Jhansi', cities: [makeCity('UP', 'Jhansi', [{ name: 'Jhansi Municipal Corporation' }])] },
+      { name: 'Ayodhya', cities: [makeCity('UP', 'Ayodhya', [{ name: 'Ayodhya Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'UK',
+    name: 'Uttarakhand',
+    type: 'STATE',
+    districts: [
+      { name: 'Dehradun', cities: [makeCity('UK', 'Dehradun', [{ name: 'Dehradun Municipal Corporation' }])] },
+      { name: 'Haridwar', cities: [makeCity('UK', 'Haridwar', [{ name: 'Haridwar Municipal Corporation' }])] },
+      { name: 'Nainital', cities: [makeCity('UK', 'Haldwani', [{ name: 'Haldwani-Kathgodam Municipal Corporation' }])] },
+      { name: 'Udham Singh Nagar', cities: [makeCity('UK', 'Rudrapur', [{ name: 'Rudrapur Municipal Corporation' }])] },
+      { name: 'Dehradun (Rishikesh)', cities: [makeCity('UK', 'Rishikesh', [{ name: 'Rishikesh Municipal Corporation' }])] },
+    ],
+  },
+  {
+    code: 'WB',
+    name: 'West Bengal',
+    type: 'STATE',
+    districts: [
+      { name: 'Kolkata', cities: [makeCity('WB', 'Kolkata', [{ id: 'wb-kolkata-kmc', name: 'Kolkata Municipal Corporation (KMC)' }])] },
+      { name: 'Howrah', cities: [makeCity('WB', 'Howrah', [{ name: 'Howrah Municipal Corporation (HMC)' }])] },
+      { name: 'Darjeeling', cities: [makeCity('WB', 'Siliguri', [{ name: 'Siliguri Municipal Corporation' }])] },
+      { name: 'Paschim Bardhaman', cities: [makeCity('WB', 'Asansol', [{ name: 'Asansol Municipal Corporation' }])] },
+      { name: 'North 24 Parganas', cities: [makeCity('WB', 'Bidhannagar', [{ name: 'Bidhannagar Municipal Corporation' }])] },
+      { name: 'Hooghly', cities: [makeCity('WB', 'Chandannagar', [{ name: 'Chandannagar Municipal Corporation' }])] },
+    ],
+  },
+
+  // ======================== 8 UNION TERRITORIES ========================
+  {
+    code: 'AN',
+    name: 'Andaman and Nicobar Islands',
+    type: 'UNION_TERRITORY',
+    districts: [
+      { name: 'South Andaman', cities: [makeCity('AN', 'Sri Vijaya Puram (Port Blair)', [{ name: 'Port Blair Municipal Council', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'CH',
+    name: 'Chandigarh',
+    type: 'UNION_TERRITORY',
+    districts: [
+      { name: 'Chandigarh', cities: [makeCity('CH', 'Chandigarh', [{ name: 'Municipal Corporation Chandigarh (MCC)' }])] },
+    ],
+  },
+  {
+    code: 'DN',
+    name: 'Dadra and Nagar Haveli and Daman and Diu',
+    type: 'UNION_TERRITORY',
+    districts: [
+      { name: 'Dadra and Nagar Haveli', cities: [makeCity('DN', 'Silvassa', [{ name: 'Silvassa Municipal Council', type: 'Municipal Council' }])] },
+      { name: 'Daman', cities: [makeCity('DN', 'Daman', [{ name: 'Daman Municipal Council', type: 'Municipal Council' }])] },
+      { name: 'Diu', cities: [makeCity('DN', 'Diu', [{ name: 'Diu Municipal Council', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'DL',
+    name: 'Delhi (NCT)',
+    type: 'UNION_TERRITORY',
+    districts: [
+      {
+        name: 'Central Delhi',
+        cities: [
+          makeCity('DL', 'Delhi', [
+            { id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' },
+            { name: 'New Delhi Municipal Council (NDMC)', type: 'Municipal Council' },
+            { name: 'Delhi Cantonment Board', type: 'Cantonment Board' },
+          ]),
+        ],
+      },
+      { name: 'New Delhi', cities: [makeCity('DL', 'New Delhi', [{ name: 'New Delhi Municipal Council (NDMC)', type: 'Municipal Council' }, { id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'North Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'South Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'East Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'West Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'North West Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'South West Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'North East Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'South East Delhi', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+      { name: 'Shahdara', cities: [makeCity('DL', 'Delhi', [{ id: 'dl-delhi-mcd', name: 'Municipal Corporation of Delhi (MCD)' }])] },
+    ],
+  },
+  {
+    code: 'JK',
+    name: 'Jammu and Kashmir',
+    type: 'UNION_TERRITORY',
+    districts: [
+      { name: 'Srinagar', cities: [makeCity('JK', 'Srinagar', [{ name: 'Srinagar Municipal Corporation (SMC)' }])] },
+      { name: 'Jammu', cities: [makeCity('JK', 'Jammu', [{ name: 'Jammu Municipal Corporation (JMC)' }])] },
+      { name: 'Anantnag', cities: [makeCity('JK', 'Anantnag', [{ name: 'Municipal Council Anantnag', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'LA',
+    name: 'Ladakh',
+    type: 'UNION_TERRITORY',
+    districts: [
+      { name: 'Leh', cities: [makeCity('LA', 'Leh', [{ name: 'Municipal Committee Leh', type: 'Municipal Council' }])] },
+      { name: 'Kargil', cities: [makeCity('LA', 'Kargil', [{ name: 'Municipal Committee Kargil', type: 'Municipal Council' }])] },
+    ],
+  },
+  {
+    code: 'LD',
+    name: 'Lakshadweep',
+    type: 'UNION_TERRITORY',
+    districts: [
+      { name: 'Lakshadweep', cities: [makeCity('LD', 'Kavaratti', [{ name: 'Lakshadweep District Panchayat / Kavaratti Local Body', type: 'Town Committee' }])] },
+    ],
+  },
+  {
+    code: 'PY',
+    name: 'Puducherry',
+    type: 'UNION_TERRITORY',
+    districts: [
+      { name: 'Puducherry', cities: [makeCity('PY', 'Puducherry', [{ name: 'Puducherry Municipality', type: 'Municipal Council' }, { name: 'Oulgaret Municipality', type: 'Municipal Council' }])] },
+      { name: 'Karaikal', cities: [makeCity('PY', 'Karaikal', [{ name: 'Karaikal Municipality', type: 'Municipal Council' }])] },
+    ],
+  },
+];

@@ -3,7 +3,6 @@ import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
 import { DataSourceProvider } from './context/DataSourceContext';
 import { ToastProvider } from './context/ToastContext';
-import { ThemeProvider } from './context/ThemeContext';
 import { PublicLayout } from './layouts/PublicLayout';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -53,7 +52,6 @@ import { SystemSettingsPage } from './dashboards/admin/SystemSettingsPage';
 
 export function App() {
   return (
-    <ThemeProvider>
     <MotionConfig reducedMotion="user">
       <ToastProvider>
         <DataSourceProvider>
@@ -146,7 +144,6 @@ export function App() {
         </DataSourceProvider>
       </ToastProvider>
     </MotionConfig>
-    </ThemeProvider>
   );
 }
 

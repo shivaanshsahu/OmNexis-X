@@ -50,7 +50,7 @@ export function Modal({
             animate="visible"
             exit="exit"
             onClick={onClose}
-            className="absolute inset-0 bg-[#030712]/72 backdrop-blur-md"
+            className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm dark:bg-[#030712]/72"
           />
           <motion.div
             role="dialog"
@@ -61,31 +61,27 @@ export function Modal({
             animate="visible"
             exit="exit"
             className={cn(
-              'm3-glass-elevated relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[30px]',
+              'm3-glass-elevated relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[28px]',
               sizeMap[size],
             )}
           >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
-            />
-            <div className="flex items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-6 py-5">
               <div>
-                <h3 className="font-display text-lg font-semibold text-[#F4F7FC]">{title}</h3>
-                {subtitle && <p className="mt-0.5 text-xs text-[#A8B8D8]">{subtitle}</p>}
+                <h3 className="font-display text-lg font-semibold text-[var(--ink-primary)]">{title}</h3>
+                {subtitle && <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{subtitle}</p>}
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="m3-glass-pill rounded-full border border-white/12 bg-white/5 p-2 text-[#C6D3EA] transition hover:border-white/25 hover:bg-white/12 hover:text-[#F4F7FC]"
+                className="m3-glass-pill rounded-full border border-[var(--border-subtle)] p-2 text-[var(--ink-secondary)] transition hover:text-[var(--ink-primary)]"
               >
                 <X className="h-4.5 w-4.5" />
               </button>
             </div>
             <div className="overflow-y-auto px-6 py-5">{children}</div>
             {footer && (
-              <div className="flex items-center justify-end gap-2.5 border-t border-white/10 bg-[#070E1D]/45 px-6 py-4 backdrop-blur-md">
+              <div className="flex items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-6 py-4 backdrop-blur-md">
                 {footer}
               </div>
             )}

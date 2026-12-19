@@ -42,16 +42,16 @@ import { TrackingPipeline } from '../components/TrackingPipeline';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { Modal } from '../components/Modal';
-import { DemoDataBadge } from '../components/DemoDataBadge';
+import { ConnectionStatusBadge } from '../components/ConnectionStatusBadge';
 
 type BottomTab = 'all' | 'department' | 'evidence' | 'ai' | 'disputes' | 'audit';
 
 export function ComplaintDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
-  const { bumpDataVersion } = useDataSource();
+  const { backendOnline, bumpDataVersion } = useDataSource();
   const { notify } = useToast();
-  const { detail, setDetail, loading, error, isDemoData, reload } = useGrievanceDetail(id);
+  const { detail, setDetail, loading, error, reload } = useGrievanceDetail(id);
 
   const [tab, setTab] = useState<BottomTab>('all');
   const [busy, setBusy] = useState(false);
@@ -171,7 +171,7 @@ export function ComplaintDetailsPage() {
             <span className="font-mono text-sm font-bold text-[#00D5FF]">{g.id}</span>
             <StatusBadge status={g.status} pulse />
             {g.priority && <PriorityBadge priority={g.priority} />}
-            {isDemoData && <DemoDataBadge />}
+            <ConnectionStatusBadge online={backendOnline} />
             {g.parent_grievance_id && (
               <Link
                 to={`${backPath}/${g.parent_grievance_id}`}
@@ -253,11 +253,11 @@ export function ComplaintDetailsPage() {
           <div className="glass-panel rounded-2xl p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-sm font-semibold text-[#F4F7FC]">
-                Images & Verification Evidence ({detail.evidence_uploads.length})
+                Images, Videos & Verification Evidence ({detail.evidence_uploads.length})
               </h2>
-              {isDemoData && <DemoDataBadge label="OFFLINE" />}
+              <ConnectionStatusBadge online={backendOnline} />
             </div>
-            <EvidenceCompare evidence={detail.evidence_uploads} isDemoData={isDemoData} />
+            <EvidenceCompare evidence={detail.evidence_uploads} />
           </div>
         </div>
 
@@ -318,7 +318,7 @@ export function ComplaintDetailsPage() {
                     onClick={() =>
                       void runAction(async () => {
                         const res = await confirmResolution(g.id, {
-                          citizen_id: session?.userId ?? 'cit-demo',
+                          ...(session?.userId ? { citizen_id: session.userId } : {}),
                           note: 'Resident confirmed resolution. official_lock remains active.',
                         });
                         setDetail(res);
@@ -489,9 +489,7 @@ export function ComplaintDetailsPage() {
 
         {tab === 'all' && <ActivityTimeline items={timelineItems} />}
         {tab === 'department' && <ActivityTimeline items={deptTimeline} />}
-        {tab === 'evidence' && (
-          <EvidenceCompare evidence={detail.evidence_uploads} isDemoData={isDemoData} />
-        )}
+        {tab === 'evidence' && <EvidenceCompare evidence={detail.evidence_uploads} />}
         {tab === 'ai' && (
           <div className="space-y-3">
             {detail.agent_traces.map((tr) => (
@@ -642,7 +640,12 @@ export function ComplaintDetailsPage() {
                   const fd = new FormData();
                   fd.append('official_id', session?.userId ?? 'dept-official');
                   fd.append('note', progressNote.trim());
-                  if (progressFile) fd.append('photo', progressFile);
+                  if (progressFile) {
+                    const isVid =
+                      progressFile.type?.startsWith('video/') ||
+                      /\.(mp4|webm|mov|m4v|mkv)$/i.test(progressFile.name);
+                    fd.append(isVid ? 'video' : 'photo', progressFile);
+                  }
                   const res = await submitProgress(g.id, fd);
                   setDetail(res);
                   setProgressOpen(false);
@@ -668,7 +671,7 @@ export function ComplaintDetailsPage() {
           />
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             onChange={(e) => setProgressFile(e.target.files?.[0] ?? null)}
             className="block w-full text-xs text-[#94A6C8]"
           />
@@ -694,7 +697,12 @@ export function ComplaintDetailsPage() {
                   fd.append('note', evidenceNote.trim());
                   fd.append('side_of_road', evidenceSide);
                   fd.append('gate_label', evidenceGate);
-                  if (evidenceFile) fd.append('photo', evidenceFile);
+                  if (evidenceFile) {
+                    const isVid =
+                      evidenceFile.type?.startsWith('video/') ||
+                      /\.(mp4|webm|mov|m4v|mkv)$/i.test(evidenceFile.name);
+                    fd.append(isVid ? 'video' : 'photo', evidenceFile);
+                  }
                   const res = await submitCompletionEvidence(g.id, fd);
                   setDetail(res);
                   setEvidenceOpen(false);
@@ -737,7 +745,7 @@ export function ComplaintDetailsPage() {
           />
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)}
             className="block w-full text-xs text-[#94A6C8]"
           />
@@ -759,12 +767,17 @@ export function ComplaintDetailsPage() {
               onClick={() =>
                 void runAction(async () => {
                   const fd = new FormData();
-                  fd.append('citizen_id', session?.userId ?? 'cit-demo');
+                  if (session?.userId) fd.append('citizen_id', session.userId);
                   fd.append('citizen_name', session?.name ?? 'Citizen');
                   fd.append('description', disputeText.trim());
                   fd.append('side_of_road', disputeSide);
                   fd.append('gate_label', disputeGate);
-                  if (disputeFile) fd.append('photo', disputeFile);
+                  if (disputeFile) {
+                    const isVid =
+                      disputeFile.type?.startsWith('video/') ||
+                      /\.(mp4|webm|mov|m4v|mkv)$/i.test(disputeFile.name);
+                    fd.append(isVid ? 'video' : 'photo', disputeFile);
+                  }
                   const res = await submitDispute(g.id, fd);
                   setDetail(res);
                   setDisputeOpen(false);
@@ -807,7 +820,7 @@ export function ComplaintDetailsPage() {
           />
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             onChange={(e) => setDisputeFile(e.target.files?.[0] ?? null)}
             className="block w-full text-xs text-[#94A6C8]"
           />

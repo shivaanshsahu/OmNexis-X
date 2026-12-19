@@ -52,7 +52,6 @@ export function GoogleMapLocationCard({
         setLocating(false);
         setViewMode('google');
 
-        // Honest reverse geocode via OpenStreetMap Nominatim (falls back to coords if blocked)
         try {
           const resp = await fetch(
             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`,
@@ -105,13 +104,13 @@ export function GoogleMapLocationCard({
           <button
             type="button"
             onClick={() => void copyCoords()}
-            className="m3-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] text-[#4CE1FF]"
+            className="m3-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] font-medium text-[#1D4ED8] dark:text-[#4CE1FF]"
           >
-            {copied ? <Check className="h-3 w-3 text-[#22C98B]" /> : <Copy className="h-3 w-3" />}
+            {copied ? <Check className="h-3 w-3 text-[#059669] dark:text-[#22C98B]" /> : <Copy className="h-3 w-3" />}
             {exactCoords}
           </button>
 
-          <span className="rounded-full border border-[#22C98B]/35 bg-[#22C98B]/12 px-2.5 py-1 font-mono text-[10px] text-[#52DBA7]">
+          <span className="rounded-full border border-emerald-600/30 bg-emerald-500/12 px-2.5 py-1 font-mono text-[10px] font-semibold text-emerald-700 dark:border-[#22C98B]/35 dark:text-[#52DBA7]">
             ±{accuracyM}m accuracy
           </span>
         </div>
@@ -120,7 +119,7 @@ export function GoogleMapLocationCard({
           href={googleOpenUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="m3-glass-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-semibold text-[#F4F7FC] hover:text-[#00D5FF]"
+          className="m3-glass-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-semibold text-[var(--ink-primary)] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8]"
         >
           <ExternalLink className="h-3 w-3" />
           Open in Google Maps
@@ -128,21 +127,20 @@ export function GoogleMapLocationCard({
       </div>
 
       {gpsError && (
-        <p className="rounded-2xl border border-[#FFB547]/40 bg-[#FFB547]/10 px-3.5 py-2 text-xs text-[#FFE0A6]">
+        <p className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200">
           {gpsError}
         </p>
       )}
 
-      {/* Mode Switcher: Exact Google Map vs Fine-Tune Pin */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="m3-glass inline-flex rounded-full p-1">
+        <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-1">
           <button
             type="button"
             onClick={() => setViewMode('google')}
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-semibold transition ${
               viewMode === 'google'
-                ? 'bg-[#00D5FF]/20 text-[#00D5FF]'
-                : 'text-[#94A6C8] hover:text-[#F4F7FC]'
+                ? 'bg-[#1D4ED8] text-white shadow-sm'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
             }`}
           >
             <MapIcon className="h-3 w-3" /> Exact Google Map
@@ -152,14 +150,14 @@ export function GoogleMapLocationCard({
             onClick={() => setViewMode('pin')}
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-semibold transition ${
               viewMode === 'pin'
-                ? 'bg-[#00D5FF]/20 text-[#00D5FF]'
-                : 'text-[#94A6C8] hover:text-[#F4F7FC]'
+                ? 'bg-[#1D4ED8] text-white shadow-sm'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
             }`}
           >
             <MapPin className="h-3 w-3" /> Fine-Tune Pin
           </button>
         </div>
-        <span className="font-mono text-[10px] text-[#94A6C8]">
+        <span className="font-mono text-[10px] text-[var(--ink-muted)]">
           {viewMode === 'google'
             ? 'Live Google Maps embed locked to exact coordinates'
             : 'Click map to nudge exact GPS pin coordinates'}
@@ -167,11 +165,11 @@ export function GoogleMapLocationCard({
       </div>
 
       {viewMode === 'google' ? (
-        <div className="m3-glass-elevated overflow-hidden rounded-[24px] p-1.5">
+        <div className="m3-glass-elevated overflow-hidden rounded-[22px] p-1.5">
           <iframe
             title="Exact Google Map Location"
             src={googleEmbedUrl}
-            className="h-[300px] w-full rounded-[18px] border-0 bg-[#080F1F]"
+            className="h-[300px] w-full rounded-[16px] border-0 bg-[var(--bg-surface-muted)]"
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
           />

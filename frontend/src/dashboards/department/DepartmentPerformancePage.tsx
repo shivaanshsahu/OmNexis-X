@@ -10,7 +10,7 @@ import { DataChart } from '../../components/DataChart';
 import { LoadingState } from '../../components/LoadingState';
 
 export function DepartmentPerformancePage() {
-  const { grievances, loading, isDemoData } = useGrievances();
+  const { grievances, loading } = useGrievances();
 
   if (loading) return <LoadingState cards={4} />;
 
@@ -45,7 +45,6 @@ export function DepartmentPerformancePage() {
             { key: 'submitted', name: 'Assigned', color: '#3478F6' },
             { key: 'resolved', name: 'Verified Closed', color: '#22C98B' },
           ]}
-          isDemoData={isDemoData}
         />
         <DataChart
           title="Unit Resolution Breakdown"
@@ -56,7 +55,6 @@ export function DepartmentPerformancePage() {
             { key: 'resolved', name: 'Resolved', color: '#22C98B' },
             { key: 'active', name: 'Active', color: '#00D5FF' },
           ]}
-          isDemoData={isDemoData}
         />
       </div>
     </div>

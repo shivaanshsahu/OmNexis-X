@@ -25,6 +25,7 @@ export default defineConfig({
           charts: ['recharts'],
           map: ['leaflet'],
           three: ['three'],
+          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/storage'],
         },
       },
     },

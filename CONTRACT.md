@@ -5,10 +5,24 @@ Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/front
 ## 1. Conventions & Environment
 
 - **Base URL:** `http://localhost:8000/api` (`VITE_API_BASE_URL` or `NEXT_PUBLIC_API_BASE_URL`).
-- **Database:** SQLAlchemy 2.0 ORM via `DATABASE_URL` (default: `sqlite:///./civicresolve.db`; PostgreSQL-ready via `postgresql+psycopg://...`).
-  - When dialect is SQLite, attach a connect listener enabling `PRAGMA foreign_keys = ON;` and `PRAGMA journal_mode = WAL;`.
+- **Database Backend (`DB_BACKEND`):** `sqlite` (default) | `firebase`.
+  - When `DB_BACKEND=sqlite`: SQLAlchemy 2.0 ORM via `DATABASE_URL` (default: `sqlite:///./civicresolve.db`; PostgreSQL-ready via `postgresql+psycopg://...`).
+  - When `DB_BACKEND=firebase`: Cloud Firestore + Firebase Storage using `FIREBASE_CREDENTIALS_PATH`, `FIREBASE_PROJECT_ID`, and `FIREBASE_STORAGE_BUCKET`. **Fail-closed:** if `DB_BACKEND=firebase` and credentials/project ID are missing or placeholder values, the backend raises `RuntimeError` on startup/write or returns HTTP `503` — **ZERO silent fallback to SQLite**.
+  - Firestore collections mirror the 7 canonical entities: `grievances`, `evidence_uploads`, `disputes`, `agent_traces`, `audit_logs`, `users`, `notifications`.
+  - When `DB_BACKEND=sqlite` and valid Firebase credentials happen to be configured, optional non-blocking mirroring helpers in `backend/app/firebase_service.py` may mirror saved records/media when explicitly enabled (`FIREBASE_MIRROR_ON_SQLITE=true`).
+  - When SQLite dialect is active, attach a connect listener enabling `PRAGMA foreign_keys = ON;` and `PRAGMA journal_mode = WAL;`.
   - Use portable column types (`String`, `Text`, `Float`, `Integer`, `Boolean`, `JSON`) — avoid SQLite-only syntax.
-- **Uploads:** `UPLOADS_DIR` (default `./data/uploads`). Filenames stored as UUIDs; served safely via `GET /api/evidence/{evidence_id}/file`.
+- **Uploads & Cloud Media:** `UPLOADS_DIR` (default `./data/uploads`). Filenames stored as UUIDs; served safely via `GET /api/evidence/{evidence_id}/file` (or direct `https://` `storage_url` when hosted on Firebase Storage).
+  - Allowed images: `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif` (`image/*`), max `MAX_IMAGE_UPLOAD_MB` (default `10`).
+  - Allowed videos: `.mp4`, `.webm`, `.mov`, `.m4v`, `.mkv` (`video/*`), max `MAX_VIDEO_UPLOAD_MB` (default `50`).
+  - Disallowed extensions/MIME types return HTTP `400`; oversized payloads return HTTP `413`.
+  - Legacy safe docs `.pdf`/`.txt` remain capped at `MAX_IMAGE_UPLOAD_MB`.
+- **Firebase Env Vars (exact names; see `.env.example` & `FIREBASE_VIBECODE.md`):**
+  - Backend: `DB_BACKEND`, `FIREBASE_CREDENTIALS_PATH`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `MAX_IMAGE_UPLOAD_MB`, `MAX_VIDEO_UPLOAD_MB`.
+  - Frontend (`frontend/.env.example`): `VITE_API_BASE_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
+- **Vercel Deployment & Blob Storage Env Vars (server-side secret — NEVER expose `BLOB_READ_WRITE_TOKEN` in `VITE_*`):**
+  - Backend: `STORAGE_BACKEND` (`local` | `vercel_blob` | `firebase`), `BLOB_READ_WRITE_TOKEN`, `VERCEL_BLOB_STORE_URL`, `VERCEL_PROJECT_URL`.
+  - Frontend: `VITE_VERCEL_BLOB_STORE_URL` (public base URL only, zero secret tokens).
 - **Standardized AI Env Vars (exact names; see `.env.example` & `MODEL_ROUTING.md`):**
   1. `NVIDIA_API_KEY_INTAKE` — Intake, Coordination & Escalation (`nvidia/nemotron-3.5-lightning-30b-a3b`)
   2. `NVIDIA_API_KEY_RETRIEVAL` — Investigation Embeddings & Rerank (`nvidia/nemotron-3.5-embed-1b`, `nvidia/nemotron-3.5-rerank-1b`)
@@ -100,7 +114,7 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 ### 2. `evidence_uploads`
 - `id` (`String(36)` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
 - `role` (`String(32)`), `uploader_id` (`String(80)`), `uploader_name` (`String(120)`), `uploader_role` (`String(32)`)
-- `file_path` (`String(255)`), `mime_type` (`String(80)`), `caption` (`Text`)
+- `file_path` (`String(255)`), `storage_url` (`String(1024)`, nullable — HTTPS Firebase Storage URL when uploaded client- or server-side), `mime_type` (`String(80)`), `media_type` (`String(128)`, nullable — canonical MIME/media classification e.g. `image/jpeg`, `video/mp4`), `caption` (`Text`)
 - `latitude`, `longitude`, `gps_accuracy_m` (`Float`), `side_of_road` (`String(20)`), `gate_label` (`String(80)`)
 - `captured_at`, `uploaded_at` (`String(30)`)
 - `analysis_model_id` (`String(100)`), `ai_analysis_json` (`JSON`), `raw_reasoning_excerpt` (`Text`)
@@ -134,7 +148,9 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 - `full_name` (`String(120)`), `password_hash` (`String(255)` — salted `scrypt`, never plaintext)
 - `role` (`String(32)` — `CITIZEN` | `DEPARTMENT_OFFICIAL` | `ADMINISTRATOR`)
 - `department` (`String(60)`, nullable), `ward` (`String(80)`, nullable), `phone` (`String(40)`, nullable)
+- Indian citizen location & Firebase identity fields (all nullable for backward compatibility): `state` (`String(80)`), `district` (`String(100)`), `city` (`String(100)`), `municipal_authority` (`String(160)`), `ward_number` (`String(40)`), `ward_name` (`String(160)`), `residential_address` (`Text`), `pin_code` (`String(10)`), `firebase_uid` (`String(128)`, UNIQUE, indexed), `auth_provider` (`String(32)` — `local` | `password` | `google.com`), `email_verified` (`Boolean`, default `False`)
 - `status` (`String(20)` — `ACTIVE` | `SUSPENDED`), `created_at` (`String(30)`), `last_login_at` (`String(30)`, nullable)
+- Mirror Firestore collections for Firebase mode/rules: `citizens`, `admin_users`, `departments`, `wards`, `complaint_status` (plus canonical 7 collections).
 
 ### 7. `notifications` (Persistent Role & User Alerts)
 - `id` (`String(36)` PK), `recipient_role` (`String(32)`, indexed), `recipient_user_id` (`String(36)`, nullable, indexed)
@@ -148,8 +164,10 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 
 ### Authentication & RBAC Endpoints
 - `POST /api/auth/login` (`JSON`: `{ "identifier": "username-or-email", "password": "..." }`) — Verifies salted `scrypt` hash, returns `{ "access_token": "...", "token_type": "bearer", "user": { ... } }`.
-- `POST /api/auth/register` (`JSON`: `{ "full_name": "...", "email": "...", "password": "...", "username"?: "...", "phone"?: "...", "ward"?: "..." }`) — Creates real `CITIZEN` account and returns bearer token + user.
+- `POST /api/auth/register` (`JSON`: `{ "full_name": "...", "email": "...", "password": "...", "username"?: "...", "phone"?: "...", "ward"?: "...", "state"?: "...", "district"?: "...", "city"?: "...", "municipal_authority"?: "...", "ward_number"?: "...", "ward_name"?: "...", "residential_address"?: "...", "pin_code"?: "..." }`) — Validates Indian mobile/PIN when supplied, creates real `CITIZEN` account and returns bearer token + user.
+- `POST /api/auth/firebase` (`JSON`: `{ "id_token": "...", "full_name"?: "...", "phone"?: "...", "state"?: "...", "district"?: "...", "city"?: "...", "municipal_authority"?: "...", "ward_number"?: "...", "ward_name"?: "...", "residential_address"?: "...", "pin_code"?: "..." }`) — Verifies Firebase ID token (Email/Password or Google Sign-In) against `FIREBASE_PROJECT_ID`, creates/links a `CITIZEN` account (never escalates role), and returns backend bearer token + user.
 - `GET /api/auth/me` — Returns authenticated user profile (`401` if invalid/missing token).
+- `PATCH /api/auth/me` — Persists authenticated user's profile/address/ward updates (never modifies `role` or `status`).
 - Protected write endpoints (`/api/citizen/**`, `/api/department/**`, `/api/admin/**`, `/api/users/**`) require `Authorization: Bearer <token>` and enforce server-side role checks (`401` unauthenticated, `403` wrong role). Admin account is seeded idempotently from env (`ADMIN_USERNAME`, `ADMIN_PASSWORD`) — never hardcoded.
 
 ### Notifications & User Management Endpoints
@@ -166,11 +184,15 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 - `GET /api/audit-logs` (`ADMINISTRATOR`) — Append-only `audit_logs` across all grievances.
 
 ### System & Shared Read Endpoints
-- `GET /api/health` — DB dialect (`sqlite`/`postgresql`), key readiness booleans & pool count (**zero secrets**), configured model IDs:
+- `GET /api/health` — DB backend & dialect, Firebase readiness boolean (**zero secrets, no credentials path**), upload limits, NVIDIA key readiness booleans & pool count, configured model IDs:
   ```json
   {
     "status": "ok",
+    "db_backend": "sqlite",
     "database_dialect": "sqlite",
+    "firebase_configured": false,
+    "max_image_upload_mb": 10,
+    "max_video_upload_mb": 50,
     "nvidia_keys_configured": {
       "intake": true,
       "retrieval": true,
@@ -196,18 +218,19 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 - `GET /api/grievances/{grievance_id}/traces` — Optional `?run_id=...`, ordered by `created_at ASC, seq ASC`.
 - `GET /api/grievances/{grievance_id}/disputes` — Full immutable dispute history.
 - `GET /api/grievances/{grievance_id}/audit-logs` — Full append-only audit log.
-- `GET /api/evidence/{evidence_id}/file` — Streams image safely (path-traversal protected).
+- `GET /api/evidence/{evidence_id}/file` — Streams local image/video safely (path-traversal protected), or redirects (`307`) to validated `https://` `storage_url` when hosted in Firebase Storage.
 
 ### Citizen Endpoints
-- `POST /api/citizen/grievances` (`multipart/form-data`) — Required: `title`, `description`, `category`, `latitude`, `longitude`. Optional (non-blocking): `photo`, `caption`, `citizen_id`, `citizen_name`, `gps_accuracy_m`, `road_segment_id`, `side_of_road`, `gate_label`, `captured_at`. Runs **Safety (optional) → Intake → Investigation → Routing → Coordination**. Returns `201`.
+- `POST /api/citizen/grievances` (alias: `POST /api/grievances`, `multipart/form-data`) — Required: `title`, `description`, `category`, `latitude`, `longitude`. Optional (non-blocking): `photo`, `video`, `media` (multiple files allowed), `supporting_document`, `firebase_media_urls` (JSON array of `{ "url": "https://...", "media_type": "image/jpeg|video/mp4", "filename": "...", "size_bytes": 1234 }`), `caption`, `citizen_id`, `citizen_name`, `gps_accuracy_m`, `road_segment_id`, `side_of_road`, `gate_label`, `captured_at`. Accepts image/* (<= `MAX_IMAGE_UPLOAD_MB`) and video/* (<= `MAX_VIDEO_UPLOAD_MB`). Runs **Safety (optional) → Intake → Investigation → Routing → Coordination**. Returns `201`.
 - `POST /api/citizen/grievances/{grievance_id}/confirm` (`JSON`: `{ "citizen_id": "...", "note": "..." }`) — Logs citizen confirmation (`audit_logs` + `citizen_confirmed=true`). **Does NOT unlock or close the case.**
-- `POST /api/citizen/grievances/{grievance_id}/dispute` (`multipart/form-data`) — Required: `description` (or `caption`), optional `photo`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`, `citizen_id`, `citizen_name`. Runs **Investigation → Verification (Omni 30B → Decision 8B + Python checks) → Escalation**. Creates immutable `disputes` row, keeps `official_lock=true`. Returns `201`.
+- `POST /api/citizen/grievances/{grievance_id}/dispute` (`multipart/form-data`) — Required: `description` (or `caption`), optional `photo`, `video`, `media`, `firebase_media_urls`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`, `citizen_id`, `citizen_name`. Runs **Investigation → Verification (Omni 30B → Decision 8B + Python checks) → Escalation**. Creates immutable `disputes` row, keeps `official_lock=true`. Returns `201`.
 
 ### Department Official Endpoints
 - `POST /api/department/grievances/{grievance_id}/accept` (`JSON`: `{ "official_id": "...", "note": "..." }`) — Marks `dept_ack_status=ACCEPTED`, moves to `IN_PROGRESS`, writes `audit_logs`.
 - `POST /api/department/grievances/{grievance_id}/reject` (`JSON`: `{ "official_id": "...", "reason": "..." }`) — Requires `reason`; marks `dept_ack_status=REJECTED`, triggers **Escalation Agent** → `ESCALATED`, `needs_admin_review=true`, writes `audit_logs`.
-- `POST /api/department/grievances/{grievance_id}/progress` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, GPS metadata. Logs `DEPT_PROGRESS` evidence & `audit_logs`.
-- `POST /api/department/grievances/{grievance_id}/completion-evidence` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`. Runs **Verification Agent → Decision 8B + Python checks**. Moves to `PENDING_VERIFICATION` (**never `CLOSED`**; `official_lock=true`).
+- `POST /api/department/grievances/{grievance_id}/progress` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, `video`, `media`, `storage_url`, `media_type`, GPS metadata. Logs `DEPT_PROGRESS` evidence & `audit_logs`.
+- `POST /api/department/grievances/{grievance_id}/completion-evidence` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, `video`, `media`, `storage_url`, `media_type`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`. Runs **Verification Agent → Decision 8B + Python checks**. Moves to `PENDING_VERIFICATION` (**never `CLOSED`**; `official_lock=true`).
+- `POST /api/department/grievances/{grievance_id}/evidence` (`multipart/form-data`) — Unified department evidence upload accepting image OR video (`photo` / `video` / `media`) OR `storage_url` (`https://...`), with optional `evidence_role` (`DEPT_COMPLETION` default or `DEPT_PROGRESS`), `media_type`, `filename`, `note`, GPS metadata. Never auto-closes (`official_lock=true`).
 
 ### Authorised Official / Administrator Endpoints
 - `POST /api/admin/grievances/{grievance_id}/decision` (`JSON`):

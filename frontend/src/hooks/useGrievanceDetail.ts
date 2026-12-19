@@ -28,5 +28,5 @@ export function useGrievanceDetail(id: string | undefined) {
     void reload();
   }, [reload, dataVersion]);
 
-  return { detail, setDetail, loading, error, isDemoData: false, reload };
+  return { detail, setDetail, loading, error, reload };
 }

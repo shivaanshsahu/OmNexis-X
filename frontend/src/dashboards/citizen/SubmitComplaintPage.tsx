@@ -14,7 +14,13 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useDataSource } from '../../context/DataSourceContext';
 import { useToast } from '../../context/ToastContext';
-import { submitCitizenGrievance } from '../../services/civicService';
+import { submitGrievance, type FirebaseMediaItem } from '../../services/civicService';
+import { isFirebaseConfigured } from '../../services/firebase';
+import {
+  saveComplaintRecordToFirestore,
+  uploadComplaintMediaToFirebase,
+  validateMediaFile,
+} from '../../services/firebaseStorage';
 import type { GrievanceDetailResponse, SideOfRoad } from '../../types/contract';
 import type { PriorityLevel } from '../../types/ui';
 import { CATEGORY_OPTIONS, DEPARTMENT_MAP } from '../../utils/status';
@@ -23,12 +29,16 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { LiveCameraCapture } from '../../components/LiveCameraCapture';
 import { VoiceToTextButton } from '../../components/VoiceToTextButton';
 import { GoogleMapLocationCard } from '../../components/GoogleMapLocationCard';
+import {
+  ConnectionStatusBadge,
+  FirebaseStatusBadge,
+} from '../../components/ConnectionStatusBadge';
 
-const STEPS = ['Voice & Details', 'Live GPS & Google Map', 'Live Image & Contact', 'Review & Submit'];
+const STEPS = ['Voice & Details', 'Live GPS & Google Map', 'Photo / Video & Contact', 'Review & Submit'];
 
 export function SubmitComplaintPage() {
   const { session } = useAuth();
-  const { bumpDataVersion } = useDataSource();
+  const { backendOnline, bumpDataVersion } = useDataSource();
   const { notify } = useToast();
 
   const [step, setStep] = useState(0);
@@ -42,8 +52,10 @@ export function SubmitComplaintPage() {
   const [accuracyM, setAccuracyM] = useState(10);
   const [sideOfRoad, setSideOfRoad] = useState<SideOfRoad>('UNCERTAIN');
   const [gateLabel, setGateLabel] = useState('');
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaKind, setMediaKind] = useState<'image' | 'video' | null>(null);
   const [capturedAt, setCapturedAt] = useState<string | undefined>(undefined);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [docFile, setDocFile] = useState<File | null>(null);
   const [caption, setCaption] = useState('');
   const [contactEmail, setContactEmail] = useState(session?.email ?? '');
@@ -72,37 +84,93 @@ export function SubmitComplaintPage() {
   };
 
   const handleSubmit = async () => {
+    if (!backendOnline) {
+      setError('Backend API is offline. Reconnect the FastAPI server before submitting — no offline or fallback submission is performed.');
+      return;
+    }
     if (!validateStep(0)) return setStep(0);
+    if (mediaFile) {
+      const check = validateMediaFile(mediaFile);
+      if (check.error) {
+        setError(check.error);
+        return setStep(2);
+      }
+    }
+
     setSubmitting(true);
+    setUploadProgress(null);
     setError(null);
     try {
-      const fd = new FormData();
-      fd.append('title', title.trim());
-      fd.append('description', description.trim());
-      fd.append('category', category);
-      fd.append('priority', priority);
-      fd.append('latitude', String(latitude));
-      fd.append('longitude', String(longitude));
-      fd.append('gps_accuracy_m', String(accuracyM));
-      fd.append('location_label', locationLabel.trim());
-      fd.append('side_of_road', sideOfRoad);
-      if (gateLabel.trim()) fd.append('gate_label', gateLabel.trim());
-      if (caption.trim()) fd.append('caption', caption.trim());
-      if (capturedAt) fd.append('captured_at', capturedAt);
-      if (photo) fd.append('photo', photo);
-      if (docFile) fd.append('supporting_document', docFile);
-      if (contactEmail.trim()) fd.append('contact_email', contactEmail.trim());
-      if (contactPhone.trim()) fd.append('contact_phone', contactPhone.trim());
+      const firebaseMediaUrls: FirebaseMediaItem[] = [];
+      let uploadedViaFirebase = false;
 
-      const detail = await submitCitizenGrievance(fd);
+      if (mediaFile && isFirebaseConfigured) {
+        const draftId = `draft-${Date.now().toString(36)}`;
+        setUploadProgress(0);
+        const uploaded = await uploadComplaintMediaToFirebase(mediaFile, draftId, (pct) => {
+          setUploadProgress(pct);
+        });
+        firebaseMediaUrls.push({
+          url: uploaded.url,
+          media_type: uploaded.mediaType,
+          filename: uploaded.filename,
+          size_bytes: uploaded.sizeBytes,
+        });
+        uploadedViaFirebase = true;
+      }
+
+      const detail = await submitGrievance({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        priority,
+        latitude,
+        longitude,
+        gps_accuracy_m: accuracyM,
+        location_label: locationLabel.trim(),
+        side_of_road: sideOfRoad,
+        gate_label: gateLabel.trim() || undefined,
+        caption: caption.trim() || undefined,
+        captured_at: capturedAt,
+        contact_email: contactEmail.trim() || undefined,
+        contact_phone: contactPhone.trim() || undefined,
+        photo: !uploadedViaFirebase && mediaFile && mediaKind !== 'video' ? mediaFile : null,
+        video: !uploadedViaFirebase && mediaFile && mediaKind === 'video' ? mediaFile : null,
+        supporting_document: docFile,
+        firebase_media_urls: firebaseMediaUrls.length > 0 ? firebaseMediaUrls : undefined,
+      });
+
+      if (isFirebaseConfigured) {
+        await saveComplaintRecordToFirestore({
+          id: detail.grievance.id,
+          title: detail.grievance.title,
+          description: detail.grievance.description,
+          category: detail.grievance.category,
+          department: detail.grievance.department,
+          status: detail.grievance.status,
+          priority: detail.grievance.priority ?? priority,
+          latitude: detail.grievance.latitude,
+          longitude: detail.grievance.longitude,
+          gps_accuracy_m: detail.grievance.gps_accuracy_m,
+          location_label: detail.grievance.location_label,
+          side_of_road: detail.grievance.side_of_road,
+          gate_label: detail.grievance.gate_label,
+          official_lock: detail.grievance.official_lock,
+          media_urls: firebaseMediaUrls.length > 0 ? firebaseMediaUrls : undefined,
+          created_at: detail.grievance.created_at,
+        });
+      }
+
       setResult(detail);
+      setUploadProgress(null);
       bumpDataVersion();
       notify({
         type: 'success',
-        title: 'Grievance Submitted Live',
-        message: `Processed by real CIVIX AI pipeline · ID ${detail.grievance.id.slice(0, 8)}`,
+        title: 'Grievance Submitted',
+        message: `Processed by CIVIX AI pipeline · ID ${detail.grievance.id.slice(0, 8)}`,
       });
     } catch (err) {
+      setUploadProgress(null);
       setError(err instanceof Error ? err.message : 'Submission failed.');
     } finally {
       setSubmitting(false);
@@ -183,7 +251,9 @@ export function SubmitComplaintPage() {
                 setStep(0);
                 setTitle('');
                 setDescription('');
-                setPhoto(null);
+                setMediaFile(null);
+                setMediaKind(null);
+                setUploadProgress(null);
                 setDocFile(null);
               }}
               className="px-4 py-2.5 text-xs font-medium text-[#94A6C8] hover:text-white"
@@ -198,12 +268,27 @@ export function SubmitComplaintPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-[#F4F7FC]">Submit New Complaint</h1>
-        <p className="mt-1 text-xs text-[#94A6C8]">
-          Dictate via Voice-to-Text, lock your live GPS with exact Google Maps coordinates, and capture live camera evidence.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">Submit New Complaint</h1>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Dictate via Voice-to-Text, lock your live GPS coordinates, and attach live photo or video evidence.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ConnectionStatusBadge online={backendOnline} />
+          <FirebaseStatusBadge configured={isFirebaseConfigured} />
+        </div>
       </div>
+
+      {!backendOnline && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
+        >
+          Submission is disabled while the FastAPI backend is unreachable. Start the server and retry — no cached or fallback submissions are accepted.
+        </div>
+      )}
 
       {/* Step Indicator */}
       <div className="m3-glass flex items-center justify-between gap-2 overflow-x-auto rounded-[26px] p-4">
@@ -385,13 +470,27 @@ export function SubmitComplaintPage() {
           {step === 2 && (
             <motion.div key="s2" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-4">
               <div>
-                <h3 className="mb-2 font-display text-sm font-semibold text-[#F4F7FC]">
-                  Live Camera Capture or Photo Evidence
-                </h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                    Live Photo / Video Capture or Media Upload
+                  </h3>
+                  <span className="text-[11px] text-[var(--ink-muted)]">
+                    {isFirebaseConfigured
+                      ? 'Uploads via Firebase Cloud Storage + Firestore'
+                      : 'Uploads directly to active FastAPI server (local storage)'}
+                  </span>
+                </div>
                 <LiveCameraCapture
-                  file={photo}
+                  file={mediaFile}
+                  uploadProgress={uploadProgress}
+                  disabled={submitting}
                   onChange={(f, ts) => {
-                    setPhoto(f);
+                    setMediaFile(f);
+                    setCapturedAt(ts);
+                  }}
+                  onMediaChange={({ file, kind, capturedAt: ts }) => {
+                    setMediaFile(file);
+                    setMediaKind(kind);
                     setCapturedAt(ts);
                   }}
                 />
@@ -443,12 +542,25 @@ export function SubmitComplaintPage() {
                 <div><span className="text-[#94A6C8]">Category:</span> <strong className="text-[#F4F7FC]">{category}</strong></div>
                 <div><span className="text-[#94A6C8]">Google Map Coords:</span> <span className="font-mono text-[#4CE1FF]">{latitude.toFixed(6)}, {longitude.toFixed(6)} (±{accuracyM}m)</span></div>
                 <div><span className="text-[#94A6C8]">Road Side / Gate:</span> <span className="text-[#F4F7FC]">{sideOfRoad} / {gateLabel || 'Omitted (non-blocking)'}</span></div>
-                <div><span className="text-[#94A6C8]">Live Photo:</span> <span className="text-[#F4F7FC]">{photo ? `${photo.name} (${(photo.size / 1024).toFixed(1)} KB)` : 'None attached'}</span></div>
+                <div>
+                  <span className="text-[var(--ink-muted)]">Evidence Media:</span>{' '}
+                  <span className="text-[var(--ink-primary)]">
+                    {mediaFile
+                      ? `${mediaKind === 'video' ? 'Video' : 'Photo'} · ${mediaFile.name} (${
+                          mediaFile.size >= 1024 * 1024
+                            ? `${(mediaFile.size / (1024 * 1024)).toFixed(2)} MB`
+                            : `${(mediaFile.size / 1024).toFixed(1)} KB`
+                        })`
+                      : 'None attached'}
+                  </span>
+                </div>
                 <div><span className="text-[#94A6C8]">Contact:</span> <span className="text-[#F4F7FC]">{contactEmail || '—'}</span></div>
                 <div className="sm:col-span-2 text-[#C6D3EA]">{description}</div>
               </div>
-              <p className="text-[11px] text-[#94A6C8]">
-                Submitting triggers the real FastAPI + NVIDIA NIM 6-agent pipeline (Safety → Intake → Investigation → Routing → Coordination).
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                {isFirebaseConfigured
+                  ? 'Submitting uploads attached media to Firebase Storage, mirrors the record to Firestore, and triggers the live FastAPI multi-agent pipeline.'
+                  : 'Firebase client env vars are not configured; attached media will upload directly to the active FastAPI server and trigger the live multi-agent pipeline.'}
               </p>
             </motion.div>
           )}
@@ -481,12 +593,16 @@ export function SubmitComplaintPage() {
           ) : (
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || !backendOnline}
               onClick={() => void handleSubmit()}
               className="btn-gradient-primary inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {submitting ? 'Running AI Pipeline...' : 'Submit Grievance'}
+              {submitting
+                ? uploadProgress !== null
+                  ? `Uploading (${uploadProgress}%)...`
+                  : 'Running AI Pipeline...'
+                : 'Submit Grievance'}
             </button>
           )}
         </div>

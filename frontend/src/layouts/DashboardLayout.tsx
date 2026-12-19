@@ -17,7 +17,7 @@ export function DashboardLayout() {
   if (!session) return null;
 
   return (
-    <div className="relative flex min-h-screen w-full overflow-x-clip">
+    <div className="relative flex min-h-screen w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200">
       <AmbientBackdrop />
       <Sidebar
         role={session.role}
@@ -26,9 +26,9 @@ export function DashboardLayout() {
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <Navbar onOpenMobileMenu={() => setMobileOpen(true)} />
-        <main className="flex-1 px-3 pt-4 pb-6 sm:px-5 sm:pt-5 lg:px-6 lg:pt-5 lg:pb-8">
+        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
           <div className="mx-auto w-full min-w-0 max-w-[1600px]">
             <DataSourceBanner />
             <AnimatePresence mode="wait">

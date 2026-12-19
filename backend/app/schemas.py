@@ -2,12 +2,58 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+class FirebaseMediaItem(BaseModel):
+    url: str = Field(..., min_length=8, max_length=1024)
+    media_type: str = Field(default="application/octet-stream", min_length=3, max_length=128)
+    filename: Optional[str] = Field(default=None, max_length=255)
+    size_bytes: Optional[int] = Field(default=None, ge=0)
+
+    @field_validator("url")
+    @classmethod
+    def _validate_https_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned.startswith("https://"):
+            raise ValueError("storage URL must use https://")
+        lowered = cleaned.lower()
+        if lowered.startswith(("https://example.com", "https://placeholder")):
+            raise ValueError("placeholder storage URLs are not permitted")
+        return cleaned
 
 
 class LoginRequest(BaseModel):
     identifier: str = Field(..., min_length=1, max_length=160)
     password: str = Field(..., min_length=1, max_length=200)
+
+
+import re
+
+_INDIAN_MOBILE_RE = re.compile(r"^(\+91[-\s]?)?[6-9]\d{9}$")
+_INDIAN_PIN_RE = re.compile(r"^[1-9]\d{5}$")
+
+
+def _validate_optional_indian_phone(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if not _INDIAN_MOBILE_RE.match(cleaned):
+        raise ValueError("Enter a valid 10-digit Indian mobile number (starting with 6-9).")
+    return cleaned
+
+
+def _validate_optional_pin_code(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if not _INDIAN_PIN_RE.match(cleaned):
+        raise ValueError("Enter a valid 6-digit Indian PIN code.")
+    return cleaned
 
 
 class RegisterRequest(BaseModel):
@@ -17,6 +63,73 @@ class RegisterRequest(BaseModel):
     username: Optional[str] = Field(default=None, max_length=80)
     phone: Optional[str] = Field(default=None, max_length=40)
     ward: Optional[str] = Field(default=None, max_length=80)
+    state: Optional[str] = Field(default=None, max_length=80)
+    district: Optional[str] = Field(default=None, max_length=100)
+    city: Optional[str] = Field(default=None, max_length=100)
+    municipal_authority: Optional[str] = Field(default=None, max_length=160)
+    ward_number: Optional[str] = Field(default=None, max_length=40)
+    ward_name: Optional[str] = Field(default=None, max_length=160)
+    residential_address: Optional[str] = Field(default=None, max_length=600)
+    pin_code: Optional[str] = Field(default=None, max_length=10)
+
+    @field_validator("phone")
+    @classmethod
+    def _check_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_indian_phone(v)
+
+    @field_validator("pin_code")
+    @classmethod
+    def _check_pin(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_pin_code(v)
+
+
+class FirebaseAuthSyncRequest(BaseModel):
+    id_token: str = Field(..., min_length=20, max_length=8192)
+    full_name: Optional[str] = Field(default=None, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    ward: Optional[str] = Field(default=None, max_length=80)
+    state: Optional[str] = Field(default=None, max_length=80)
+    district: Optional[str] = Field(default=None, max_length=100)
+    city: Optional[str] = Field(default=None, max_length=100)
+    municipal_authority: Optional[str] = Field(default=None, max_length=160)
+    ward_number: Optional[str] = Field(default=None, max_length=40)
+    ward_name: Optional[str] = Field(default=None, max_length=160)
+    residential_address: Optional[str] = Field(default=None, max_length=600)
+    pin_code: Optional[str] = Field(default=None, max_length=10)
+
+    @field_validator("phone")
+    @classmethod
+    def _check_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_indian_phone(v)
+
+    @field_validator("pin_code")
+    @classmethod
+    def _check_pin(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_pin_code(v)
+
+
+class UpdateMeRequest(BaseModel):
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    ward: Optional[str] = Field(default=None, max_length=80)
+    state: Optional[str] = Field(default=None, max_length=80)
+    district: Optional[str] = Field(default=None, max_length=100)
+    city: Optional[str] = Field(default=None, max_length=100)
+    municipal_authority: Optional[str] = Field(default=None, max_length=160)
+    ward_number: Optional[str] = Field(default=None, max_length=40)
+    ward_name: Optional[str] = Field(default=None, max_length=160)
+    residential_address: Optional[str] = Field(default=None, max_length=600)
+    pin_code: Optional[str] = Field(default=None, max_length=10)
+
+    @field_validator("phone")
+    @classmethod
+    def _check_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_indian_phone(v)
+
+    @field_validator("pin_code")
+    @classmethod
+    def _check_pin(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_pin_code(v)
 
 
 class CreateUserRequest(BaseModel):

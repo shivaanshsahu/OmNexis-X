@@ -3,26 +3,28 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
+  Building2,
   Compass,
   FileCheck2,
   GitBranch,
+  Layers,
   Lock,
-  MapPin,
   Radar,
   Scale,
   ShieldCheck,
   Sparkles,
   CheckCircle2,
   TriangleAlert,
+  Video,
 } from 'lucide-react';
 import { CORE_AGENTS, LIFECYCLE_STAGES } from '../utils/status';
 import { AgentIcon } from '../components/AgentCard';
 import { TrackingPipeline } from '../components/TrackingPipeline';
 import { AgentDetailDrawer } from '../components/AgentDetailDrawer';
 import { NeuralExpressive3D } from '../components/NeuralExpressive3D';
+import { ConnectionStatusBadge } from '../components/ConnectionStatusBadge';
 import { useDataSource } from '../context/DataSourceContext';
-import { CountUpNumber } from '../animations/CountUpNumber';
-import { DemoDataBadge } from '../components/DemoDataBadge';
+import { useTheme } from '../context/ThemeContext';
 import type { CoreAgentMeta } from '../types/ui';
 import {
   fadeUpItem,
@@ -31,17 +33,64 @@ import {
   M3_SPRING_SPATIAL,
 } from '../animations/variants';
 
+const PLATFORM_CAPABILITIES = [
+  {
+    icon: Layers,
+    title: 'Dual-Theme Operations Console',
+    desc: 'High-contrast Light and Dark interfaces engineered for municipal command desks, field supervisors, and citizen mobile intake.',
+    accentLight: '#1D4ED8',
+    accentDark: '#60A5FA',
+  },
+  {
+    icon: Radar,
+    title: 'Geospatial Deduplication',
+    desc: 'Deterministic road-centerline offset and landmark verification prevents merging distinct incidents reported across opposite curbs.',
+    accentLight: '#0284C7',
+    accentDark: '#00D5FF',
+  },
+  {
+    icon: Video,
+    title: 'Photo & Video Evidence Verification',
+    desc: 'Captures live image and video evidence directly from field devices or secure cloud storage with full before/after audit comparison.',
+    accentLight: '#0F766E',
+    accentDark: '#16D6B0',
+  },
+  {
+    icon: Lock,
+    title: 'Mandatory Human Sign-Off',
+    desc: 'An authorised municipal official holds exclusive authority to approve closures, split cases, or override disputed resolutions.',
+    accentLight: '#B45309',
+    accentDark: '#FFB547',
+  },
+] as const;
+
 export function LandingPage() {
   const { health, backendOnline } = useDataSource();
+  const { isDark } = useTheme();
   const [selectedAgent, setSelectedAgent] = useState<CoreAgentMeta | null>(null);
   const [previewStage, setPreviewStage] = useState(6);
-  const isDemoActive = !backendOnline;
-  const demoTraces: never[] = [];
+
+  const inkPrimary = isDark ? 'text-[#F4F7FC]' : 'text-slate-900';
+  const inkSecondary = isDark ? 'text-[#C6D3EA]' : 'text-slate-600';
+  const inkMuted = isDark ? 'text-[#94A6C8]' : 'text-slate-500';
+  const cardSurface = isDark
+    ? 'border border-white/10 bg-[#101D35]/72'
+    : 'border border-slate-200/90 bg-white/92 shadow-[0_8px_28px_-14px_rgba(15,23,42,0.14)]';
+  const floatingCardSurface = isDark
+    ? 'border bg-[#0C162B]/86 shadow-xl backdrop-blur-md'
+    : 'border bg-white/95 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.18)] backdrop-blur-md';
+  const pillSurface = isDark
+    ? 'border border-white/12 bg-white/6 text-[#C6D3EA]'
+    : 'border border-slate-200 bg-white text-slate-700 shadow-sm';
+  const accentBlue = isDark ? 'text-[#4CE1FF]' : 'text-blue-700';
+  const accentTeal = isDark ? 'text-[#16D6B0]' : 'text-teal-700';
+  const accentViolet = isDark ? 'text-[#AE91FF]' : 'text-indigo-700';
+  const accentGreen = isDark ? 'text-[#52DBA7]' : 'text-emerald-700';
 
   return (
     <div className="overflow-x-clip">
       {/* HERO SECTION */}
-      <section className="relative mx-auto max-w-7xl px-4 pt-12 pb-20 sm:px-6 lg:px-8 lg:pt-20 lg:pb-28">
+      <section className="relative mx-auto max-w-7xl px-4 pt-10 pb-16 sm:px-6 lg:px-8 lg:pt-16 lg:pb-24">
         <div className="grid items-center gap-12 lg:grid-cols-12">
           {/* Copy Column */}
           <motion.div
@@ -52,15 +101,19 @@ export function LandingPage() {
           >
             <motion.div
               variants={fadeUpItem}
-              className="m3-glass-pill inline-flex items-center gap-2 rounded-full border border-[#00D5FF]/35 bg-[#00D5FF]/10 px-4 py-1.5 text-[11px] font-medium text-[#4CE1FF]"
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold tracking-wide ${
+                isDark
+                  ? 'border-[#3B82F6]/35 bg-[#3B82F6]/12 text-[#93C5FD]'
+                  : 'border-blue-200 bg-blue-50 text-blue-800'
+              }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Autonomous Multi-Agent Civic Accountability
+              CIVIX AI PLATFORM
             </motion.div>
 
             <motion.h1
               variants={fadeUpItem}
-              className="mt-6 font-display text-4xl font-bold leading-[1.08] tracking-tight text-[#F4F7FC] sm:text-5xl lg:text-[56px]"
+              className={`mt-6 font-display text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[54px] ${inkPrimary}`}
             >
               From Public Complaints to{' '}
               <span className="text-gradient-civix">Verified Solutions.</span>
@@ -68,7 +121,7 @@ export function LandingPage() {
 
             <motion.p
               variants={fadeUpItem}
-              className="mt-5 max-w-xl text-base leading-relaxed text-[#C6D3EA]"
+              className={`mt-5 max-w-xl text-base leading-relaxed ${inkSecondary}`}
             >
               CIVIX AI uses intelligent autonomous agents to investigate, coordinate, track, and
               verify civic grievances—bringing transparency and accountability to public services.
@@ -76,8 +129,8 @@ export function LandingPage() {
 
             <motion.div variants={fadeUpItem} className="mt-8 flex flex-wrap gap-3">
               <motion.div
-                whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.98 }}
                 transition={M3_SPRING_EXPRESSIVE}
               >
                 <Link
@@ -89,53 +142,61 @@ export function LandingPage() {
                 </Link>
               </motion.div>
               <motion.div
-                whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.98 }}
                 transition={M3_SPRING_EXPRESSIVE}
               >
                 <Link
                   to="/architecture"
-                  className="m3-glass-pill inline-flex items-center gap-2 rounded-full border border-[#00D5FF]/35 bg-[#00D5FF]/12 px-6 py-3 text-sm font-semibold text-[#4CE1FF] transition hover:bg-[#00D5FF]/22"
+                  className={`inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold transition ${
+                    isDark
+                      ? 'border-[#3B82F6]/40 bg-[#3B82F6]/12 text-[#93C5FD] hover:bg-[#3B82F6]/20'
+                      : 'border-blue-200 bg-blue-50/90 text-blue-800 hover:bg-blue-100'
+                  }`}
                 >
-                  Explore AI Platform
+                  Explore Platform Architecture
                 </Link>
               </motion.div>
               <motion.div
-                whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.98 }}
                 transition={M3_SPRING_EXPRESSIVE}
               >
                 <Link
                   to="/login"
-                  className="m3-glass-pill inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-medium text-[#F4F7FC] transition hover:border-white/30 hover:bg-white/12"
+                  className={`inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-medium transition ${
+                    isDark
+                      ? 'border-white/15 bg-white/6 text-[#F4F7FC] hover:bg-white/12'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                  }`}
                 >
-                  Access Dashboard
+                  Access Console
                 </Link>
               </motion.div>
             </motion.div>
 
             <motion.div
               variants={fadeUpItem}
-              className="mt-8 flex flex-wrap items-center gap-2.5 text-xs text-[#94A6C8]"
+              className="mt-8 flex flex-wrap items-center gap-2 text-xs"
             >
-              <span className="m3-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
-                <Lock className="h-3.5 w-3.5 text-[#FFB547]" />
-                Human Official Sign-Off Lock
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${pillSurface}`}>
+                <Lock className={`h-3.5 w-3.5 ${isDark ? 'text-[#FFB547]' : 'text-amber-600'}`} />
+                Official Sign-Off Lock
               </span>
-              <span className="m3-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
-                <Compass className="h-3.5 w-3.5 text-[#16D6B0]" />
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${pillSurface}`}>
+                <Compass className={`h-3.5 w-3.5 ${accentTeal}`} />
                 Road-Side Geo Guard
               </span>
-              <span className="m3-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#22C98B]" />
-                Immutable Dispute History
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${pillSurface}`}>
+                <ShieldCheck className={`h-3.5 w-3.5 ${accentGreen}`} />
+                Immutable Audit Ledger
               </span>
             </motion.div>
           </motion.div>
 
-          {/* Animated Ecosystem Showcase — Neural Expressive 3D */}
+          {/* 3D Geospatial Orchestration Showcase */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={M3_SPRING_SPATIAL}
             className="relative lg:col-span-6"
@@ -143,114 +204,157 @@ export function LandingPage() {
             <div
               data-neural-stage
               style={{ borderRadius: '28px' }}
-              className="m3-glass gradient-border relative rounded-[28px] p-4 sm:p-5"
+              className={`relative rounded-[28px] p-4 sm:p-5 ${
+                isDark
+                  ? 'm3-glass border border-white/12 shadow-[0_24px_60px_-28px_rgba(2,6,23,0.85)]'
+                  : 'border border-slate-200/90 bg-white/95 shadow-[0_24px_56px_-28px_rgba(15,23,42,0.2)]'
+              }`}
             >
-              {/* Radial background glow behind WebGL scene */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-[28px] bg-[radial-gradient(circle_at_50%_52%,rgba(0,213,255,0.16),rgba(133,91,255,0.08)_42%,transparent_72%)]"
+                className={`pointer-events-none absolute inset-0 rounded-[28px] ${
+                  isDark
+                    ? 'bg-[radial-gradient(circle_at_50%_52%,rgba(59,130,246,0.16),rgba(109,40,217,0.08)_44%,transparent_72%)]'
+                    : 'bg-[radial-gradient(circle_at_50%_52%,rgba(29,78,216,0.07),rgba(15,118,110,0.04)_44%,transparent_72%)]'
+                }`}
               />
 
               <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="m3-glass-pill inline-flex items-center gap-1.5 rounded-full border border-[#00D5FF]/35 bg-[#00D5FF]/12 px-3 py-1 font-mono text-[10px] font-semibold tracking-wider text-[#4CE1FF] uppercase">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#00D5FF] shadow-[0_0_8px_#00D5FF]" />
-                    NEURAL EXPRESSIVE · 3D
-                  </span>
-                </div>
-                <DemoDataBadge label="SIMULATED VISUAL" />
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase ${
+                    isDark
+                      ? 'border-white/14 bg-white/6 text-[#C6D3EA]'
+                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isDark ? 'bg-[#38BDF8]' : 'bg-blue-600'
+                    }`}
+                  />
+                  Multi-Agent Orchestration
+                </span>
+                <ConnectionStatusBadge online={backendOnline} />
               </div>
 
               <div className="relative z-10 w-full sm:h-[420px] lg:h-[440px]">
-                {/* Real-time Three.js WebGL centerpiece */}
+                {/* 3D Earth Globe Centerpiece */}
                 <div className="relative h-[250px] w-full overflow-hidden rounded-[22px] sm:h-full sm:rounded-[24px]">
                   <NeuralExpressive3D variant="hero" />
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center sm:bottom-3"
+                    className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center sm:bottom-3 sm:hidden xl:flex"
                   >
-                    <span className="m3-glass-pill rounded-full px-3 py-0.5 font-mono text-[9px] tracking-widest text-[#94A6C8] uppercase">
-                      Live WebGL
+                    <span
+                      className={`rounded-full border px-3 py-0.5 font-mono text-[9px] tracking-widest uppercase ${
+                        isDark
+                          ? 'border-white/12 bg-[#080F1F]/70 text-[#94A6C8]'
+                          : 'border-slate-200 bg-white/90 text-slate-600 shadow-sm'
+                      }`}
+                    >
+                      Spatial Core
                     </span>
                   </div>
                 </div>
 
-                {/* Floating cards: stacked responsive grid on < sm mobile, orbital around 3D core on sm+ */}
+                {/* Four framing governance cards: stacked on < sm mobile, positioned around globe on sm+ */}
                 <div className="mt-4 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 sm:contents">
-                  {/* Floating Complaint Card 1 */}
+                  {/* Card 1 */}
                   <motion.div
-                    animate={{ y: [0, -7, 0] }}
-                    transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }}
-                    whileHover={{ scale: 1.03, y: -4 }}
-                    className="m3-glass-elevated m3-shape-morph rounded-[22px] border border-[#3478F6]/40 p-3 shadow-xl sm:absolute sm:top-2 sm:left-2 sm:z-20 sm:w-[168px]"
+                    animate={{ y: [0, -6, 0] }}
+                    transition={{ duration: 5.4, repeat: Infinity, ease: 'easeInOut' }}
+                    whileHover={{ scale: 1.02, y: -3 }}
+                    className={`rounded-[20px] p-3 sm:absolute sm:top-2 sm:left-2 sm:z-20 sm:w-[168px] ${floatingCardSurface} ${
+                      isDark ? 'border-blue-400/35' : 'border-blue-200'
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-1 font-mono text-[9px]">
-                      <span className="text-[#6CA2FF]">GRV-0101</span>
-                      <span className="rounded-full bg-[#00D5FF]/15 px-2 py-0.5 text-[#00D5FF]">
+                    <div className="flex items-center justify-between gap-1 font-mono text-[9px] font-semibold">
+                      <span className={isDark ? 'text-blue-300' : 'text-blue-700'}>STAGE 01</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 ${
+                          isDark ? 'bg-sky-500/15 text-sky-300' : 'bg-blue-50 text-blue-700'
+                        }`}
+                      >
                         INTAKE
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[11px] font-semibold leading-tight text-[#F4F7FC]">
-                      Waterlogging at School Entrance
+                    <p className={`mt-1.5 text-[11px] font-semibold leading-tight ${inkPrimary}`}>
+                      Non-Blocking Case Structuring
                     </p>
-                    <p className="mt-1 flex items-center gap-1 text-[10px] text-[#94A6C8]">
-                      <MapPin className="h-2.5 w-2.5 shrink-0 text-[#16D6B0]" /> gate_label omitted
-                    </p>
-                  </motion.div>
-
-                  {/* Floating Geo-Guard Card 2 */}
-                  <motion.div
-                    animate={{ y: [0, 7, 0] }}
-                    transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
-                    whileHover={{ scale: 1.03, y: -4 }}
-                    className="m3-glass-elevated m3-shape-morph rounded-[22px] border border-[#FF5B6E]/40 p-3 shadow-xl sm:absolute sm:top-2 sm:right-2 sm:z-20 sm:w-[172px]"
-                  >
-                    <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold text-[#FF8C9A]">
-                      <TriangleAlert className="h-3 w-3 shrink-0" /> NO_MERGE GUARD
-                    </div>
-                    <p className="mt-1.5 text-[11px] font-semibold text-[#F4F7FC]">
-                      OPPOSITE_SIDE · 31.4m
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-[#94A6C8]">
-                      South Gate ≠ North Gate
+                    <p className={`mt-1 text-[10px] ${inkMuted}`}>
+                      Logs omitted metadata explicitly
                     </p>
                   </motion.div>
 
-                  {/* Floating Verification Card 3 */}
-                  <motion.div
-                    animate={{ y: [0, -6, 0] }}
-                    transition={{ duration: 5.8, repeat: Infinity, ease: 'easeInOut', delay: 1.1 }}
-                    whileHover={{ scale: 1.03, y: -4 }}
-                    className="m3-glass-elevated m3-shape-morph rounded-[22px] border border-[#FFB547]/40 p-3 shadow-xl sm:absolute sm:bottom-2 sm:left-2 sm:z-20 sm:w-[186px]"
-                  >
-                    <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold text-[#FFC973]">
-                      <Lock className="h-3 w-3 shrink-0" /> OFFICIAL_LOCK = TRUE
-                    </div>
-                    <p className="mt-1.5 text-[11px] font-semibold text-[#F4F7FC]">
-                      Awaiting Human Approval
-                    </p>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full w-[78%] rounded-full bg-gradient-to-r from-[#00D5FF] to-[#FFB547]"
-                      />
-                    </div>
-                  </motion.div>
-
-                  {/* Floating Verified Card 4 */}
+                  {/* Card 2 */}
                   <motion.div
                     animate={{ y: [0, 6, 0] }}
-                    transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut', delay: 0.3 }}
-                    whileHover={{ scale: 1.03, y: -4 }}
-                    className="m3-glass-elevated m3-shape-morph rounded-[22px] border border-[#22C98B]/40 p-3 shadow-xl sm:absolute sm:bottom-2 sm:right-2 sm:z-20 sm:w-[168px]"
+                    transition={{ duration: 4.9, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
+                    whileHover={{ scale: 1.02, y: -3 }}
+                    className={`rounded-[20px] p-3 sm:absolute sm:top-2 sm:right-2 sm:z-20 sm:w-[172px] ${floatingCardSurface} ${
+                      isDark ? 'border-rose-400/35' : 'border-rose-200'
+                    }`}
                   >
-                    <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold text-[#52DBA7]">
+                    <div
+                      className={`flex items-center gap-1.5 font-mono text-[9px] font-semibold ${
+                        isDark ? 'text-rose-300' : 'text-rose-700'
+                      }`}
+                    >
+                      <TriangleAlert className="h-3 w-3 shrink-0" /> NO_MERGE GUARD
+                    </div>
+                    <p className={`mt-1.5 text-[11px] font-semibold ${inkPrimary}`}>
+                      Opposite-Side Protection
+                    </p>
+                    <p className={`mt-0.5 text-[10px] ${inkMuted}`}>
+                      Geo checks override text match
+                    </p>
+                  </motion.div>
+
+                  {/* Card 3 */}
+                  <motion.div
+                    animate={{ y: [0, -5, 0] }}
+                    transition={{ duration: 5.8, repeat: Infinity, ease: 'easeInOut', delay: 1.1 }}
+                    whileHover={{ scale: 1.02, y: -3 }}
+                    className={`rounded-[20px] p-3 sm:absolute sm:bottom-2 sm:left-2 sm:z-20 sm:w-[184px] ${floatingCardSurface} ${
+                      isDark ? 'border-amber-400/35' : 'border-amber-200'
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center gap-1.5 font-mono text-[9px] font-semibold ${
+                        isDark ? 'text-amber-300' : 'text-amber-700'
+                      }`}
+                    >
+                      <Lock className="h-3 w-3 shrink-0" /> OFFICIAL_LOCK = TRUE
+                    </div>
+                    <p className={`mt-1.5 text-[11px] font-semibold ${inkPrimary}`}>
+                      Awaiting Human Sign-Off
+                    </p>
+                    <p className={`mt-0.5 text-[10px] ${inkMuted}`}>
+                      AI cannot force-close tickets
+                    </p>
+                  </motion.div>
+
+                  {/* Card 4 */}
+                  <motion.div
+                    animate={{ y: [0, 5, 0] }}
+                    transition={{ duration: 4.6, repeat: Infinity, ease: 'easeInOut', delay: 0.3 }}
+                    whileHover={{ scale: 1.02, y: -3 }}
+                    className={`rounded-[20px] p-3 sm:absolute sm:bottom-2 sm:right-2 sm:z-20 sm:w-[168px] ${floatingCardSurface} ${
+                      isDark ? 'border-emerald-400/35' : 'border-emerald-200'
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center gap-1.5 font-mono text-[9px] font-semibold ${
+                        isDark ? 'text-emerald-300' : 'text-emerald-700'
+                      }`}
+                    >
                       <CheckCircle2 className="h-3 w-3 shrink-0" /> AUDIT VERIFIED
                     </div>
-                    <p className="mt-1.5 text-[11px] font-semibold text-[#F4F7FC]">
-                      Immutable Trace Ledger
+                    <p className={`mt-1.5 text-[11px] font-semibold ${inkPrimary}`}>
+                      Append-Only Ledger
                     </p>
-                    <p className="mt-0.5 text-[10px] text-[#94A6C8]">
-                      Zero blind closures
+                    <p className={`mt-0.5 text-[10px] ${inkMuted}`}>
+                      Full trace & dispute history
                     </p>
                   </motion.div>
                 </div>
@@ -261,124 +365,161 @@ export function LandingPage() {
       </section>
 
       {/* PLATFORM OVERVIEW */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs font-semibold tracking-widest text-[#00D5FF] uppercase">
+          <p className={`font-mono text-xs font-semibold tracking-widest uppercase ${accentBlue}`}>
             Platform Overview
           </p>
-          <h2 className="mt-2 font-display text-3xl font-bold text-[#F4F7FC]">
-            Built to stop blind merges and premature closures.
+          <h2 className={`mt-2 font-display text-3xl font-bold ${inkPrimary}`}>
+            Built to eliminate blind merges and premature closures.
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#94A6C8]">
-            Traditional municipal portals collapse distinct complaints into one ticket and close cases
-            on a single photo. CIVIX AI pairs specialised AI agents with deterministic Python checks
-            so every action stays verifiable and accountable.
+          <p className={`mt-3 text-sm leading-relaxed ${inkSecondary}`}>
+            Legacy service portals collapse separate incidents into a single ticket and close work
+            orders on an unverified photo. CIVIX AI pairs specialised autonomous agents with
+            deterministic Python policy checks so every state transition remains auditable.
           </p>
         </div>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {[
             {
-              icon: <Radar className="h-6 w-6 text-[#00D5FF]" />,
+              icon: Radar,
               title: 'Spatial-First Deduplication',
-              desc: 'Road-centerline signed-offset & landmark checks ALWAYS override high text similarity so opposite-side grievances are never silently merged.',
-              accent: '#00D5FF',
+              desc: 'Road-centerline signed-offset and landmark verification override semantic text similarity so opposite-side hazards remain tracked independently.',
+              accent: isDark ? '#00D5FF' : '#0284C7',
             },
             {
-              icon: <FileCheck2 className="h-6 w-6 text-[#22C98B]" />,
-              title: 'Before / After Evidence Audit',
-              desc: 'Compares initial resident evidence, department completion photos, and citizen dispute uploads — surfacing occlusion, lighting, and uncertainty honestly.',
-              accent: '#22C98B',
+              icon: FileCheck2,
+              title: 'Before & After Evidence Audit',
+              desc: 'Evaluates resident submissions, department completion photos or video, and dispute counter-evidence—explicitly surfacing occlusion and uncertainty.',
+              accent: isDark ? '#22C98B' : '#047857',
             },
             {
-              icon: <Scale className="h-6 w-6 text-[#FFB547]" />,
+              icon: Scale,
               title: 'Mandatory Human Authority',
-              desc: 'An authorised municipal official always retains final decision authority. Neither AI confidence nor completion photos can unlock official_lock.',
-              accent: '#FFB547',
+              desc: 'An authorised municipal official always retains final decision authority. Neither automated confidence nor uploads can release official_lock.',
+              accent: isDark ? '#FFB547' : '#B45309',
             },
-          ].map((card) => (
-            <motion.div
-              key={card.title}
-              whileHover={{ y: -5, scale: 1.01 }}
-              whileTap={{ scale: 0.99 }}
-              transition={M3_SPRING_EXPRESSIVE}
-              className="m3-glass m3-shape-morph relative overflow-hidden rounded-[28px] p-6"
-            >
-              <div
-                className="absolute inset-x-0 top-0 h-[2px]"
-                style={{ background: `linear-gradient(90deg, ${card.accent}, transparent)` }}
-              />
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/12 bg-[#080F1F]/65">
-                {card.icon}
-              </div>
-              <h3 className="font-display text-lg font-semibold text-[#F4F7FC]">{card.title}</h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#94A6C8]">{card.desc}</p>
-            </motion.div>
-          ))}
+          ].map((card) => {
+            const Icon = card.icon;
+            return (
+              <motion.div
+                key={card.title}
+                whileHover={{ y: -4 }}
+                transition={M3_SPRING_EXPRESSIVE}
+                className={`relative overflow-hidden rounded-[24px] p-6 ${cardSurface}`}
+              >
+                <div
+                  className="absolute inset-x-0 top-0 h-[2px]"
+                  style={{ background: `linear-gradient(90deg, ${card.accent}, transparent)` }}
+                />
+                <div
+                  className={`mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border ${
+                    isDark ? 'border-white/10 bg-[#080F1F]/70' : 'border-slate-200 bg-slate-50'
+                  }`}
+                  style={{ color: card.accent }}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className={`font-display text-lg font-semibold ${inkPrimary}`}>{card.title}</h3>
+                <p className={`mt-2 text-xs leading-relaxed ${inkSecondary}`}>{card.desc}</p>
+              </motion.div>
+            );
+          })}
         </div>
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-xs font-semibold tracking-widest text-[#16D6B0] uppercase">
-              How CIVIX AI Works
+            <p className={`font-mono text-xs font-semibold tracking-widest uppercase ${accentTeal}`}>
+              Operating Workflow
             </p>
-            <h2 className="mt-2 font-display text-3xl font-bold text-[#F4F7FC]">
-              Four transparent stages from report to verified sign-off
+            <h2 className={`mt-2 font-display text-3xl font-bold ${inkPrimary}`}>
+              Four accountable stages from report to official sign-off
             </h2>
           </div>
           <Link
             to="/how-it-works"
-            className="m3-glass-pill inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-[#00D5FF] transition hover:border-[#00D5FF]/40 hover:bg-[#00D5FF]/12"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+              isDark
+                ? 'border-white/15 bg-white/6 text-[#4CE1FF] hover:bg-white/12'
+                : 'border-slate-200 bg-white text-blue-700 shadow-sm hover:bg-slate-50'
+            }`}
           >
-            Walk through the school-gate benchmark <ArrowRight className="h-3.5 w-3.5" />
+            View workflow walkthrough <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { step: '01', title: 'Non-Blocking Intake', desc: 'Citizens report issues with optional photo, GPS pin, and landmark. Missing minor fields are logged as uncertainty rather than rejected.', color: '#3478F6' },
-            { step: '02', title: 'Investigate & Route', desc: 'Semantic retrieval + hard geo_check prevent blind merges while Routing assigns the right municipal department deterministically.', color: '#00D5FF' },
-            { step: '03', title: 'Execute & Challenge', desc: 'Departments accept, reject with reason, or submit completion evidence. Residents can confirm or file counter-evidence disputes immutably.', color: '#855BFF' },
-            { step: '04', title: 'Verify & Official Lock', desc: 'Verification checks evidence contradictions and escalates risk. Only explicit Authorised Official approval closes the case.', color: '#22C98B' },
+            {
+              step: '01',
+              title: 'Non-Blocking Intake',
+              desc: 'Citizens submit issues with optional photo or video, GPS pin, and landmark. Missing minor fields are recorded as uncertainty instead of rejected.',
+              color: isDark ? '#60A5FA' : '#1D4ED8',
+            },
+            {
+              step: '02',
+              title: 'Investigate & Route',
+              desc: 'Semantic retrieval combined with deterministic geo_check blocks blind merges while routing assigns the accountable municipal unit.',
+              color: isDark ? '#00D5FF' : '#0284C7',
+            },
+            {
+              step: '03',
+              title: 'Execute & Challenge',
+              desc: 'Departments accept, reject with written rationale, or upload completion evidence. Citizens can confirm or file immutable counter-evidence disputes.',
+              color: isDark ? '#AE91FF' : '#6D28D9',
+            },
+            {
+              step: '04',
+              title: 'Verify & Official Lock',
+              desc: 'Verification checks evidence contradictions and escalates risk. Only explicit Authorised Official approval closes the record.',
+              color: isDark ? '#52DBA7' : '#047857',
+            },
           ].map((s) => (
             <motion.div
               key={s.step}
-              whileHover={{ y: -4 }}
+              whileHover={{ y: -3 }}
               transition={M3_SPRING_EXPRESSIVE}
-              className="m3-glass m3-shape-morph rounded-[26px] p-5"
+              className={`rounded-[22px] p-5 ${cardSurface}`}
             >
               <span
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-[#080F1F]/60 font-mono text-xs font-bold"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border font-mono text-xs font-bold ${
+                  isDark ? 'border-white/12 bg-[#080F1F]/65' : 'border-slate-200 bg-slate-50'
+                }`}
                 style={{ color: s.color }}
               >
                 {s.step}
               </span>
-              <h3 className="mt-3.5 font-display text-base font-semibold text-[#F4F7FC]">{s.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#94A6C8]">{s.desc}</p>
+              <h3 className={`mt-3.5 font-display text-base font-semibold ${inkPrimary}`}>{s.title}</h3>
+              <p className={`mt-1.5 text-xs leading-relaxed ${inkSecondary}`}>{s.desc}</p>
             </motion.div>
           ))}
         </div>
       </section>
 
       {/* SIX SPECIALISED AI AGENTS */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-xs font-semibold tracking-widest text-[#855BFF] uppercase">
+            <p className={`font-mono text-xs font-semibold tracking-widest uppercase ${accentViolet}`}>
               Six Specialised AI Agents
             </p>
-            <h2 className="mt-2 font-display text-3xl font-bold text-[#F4F7FC]">
-              Coordinated intelligence, guarded by hard rules
+            <h2 className={`mt-2 font-display text-3xl font-bold ${inkPrimary}`}>
+              Coordinated intelligence, governed by deterministic rules
             </h2>
           </div>
           <Link
             to="/architecture"
-            className="m3-glass-pill inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-[#AE91FF] transition hover:border-[#855BFF]/45 hover:bg-[#855BFF]/14"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+              isDark
+                ? 'border-white/15 bg-white/6 text-[#AE91FF] hover:bg-white/12'
+                : 'border-slate-200 bg-white text-indigo-700 shadow-sm hover:bg-slate-50'
+            }`}
           >
-            Open interactive topology <ArrowRight className="h-3.5 w-3.5" />
+            Open orchestration topology <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -387,11 +528,13 @@ export function LandingPage() {
             <motion.button
               key={agent.id}
               type="button"
-              whileHover={{ y: -5, scale: 1.01 }}
-              whileTap={{ scale: 0.985 }}
+              whileHover={{ y: -4 }}
+              whileTap={{ scale: 0.99 }}
               transition={M3_SPRING_EXPRESSIVE}
               onClick={() => setSelectedAgent(agent)}
-              className="m3-glass m3-shape-morph group relative flex flex-col overflow-hidden rounded-[26px] p-5 text-left transition hover:border-white/25"
+              className={`group relative flex flex-col overflow-hidden rounded-[22px] p-5 text-left transition ${cardSurface} ${
+                isDark ? 'hover:border-white/25' : 'hover:border-slate-300'
+              }`}
             >
               <div
                 className="absolute inset-x-0 top-0 h-[2px]"
@@ -399,24 +542,33 @@ export function LandingPage() {
               />
               <div className="flex items-center gap-3">
                 <div
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/12"
-                  style={{ backgroundColor: `${agent.accent}20`, color: agent.accent }}
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl border border-black/5"
+                  style={{ backgroundColor: `${agent.accent}1A`, color: agent.accent }}
                 >
                   <AgentIcon id={agent.id} className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-display text-base font-semibold text-[#F4F7FC] transition-colors group-hover:text-[#00D5FF]">
+                  <h3 className={`font-display text-base font-semibold transition-colors ${inkPrimary}`}>
                     {agent.label}
                   </h3>
-                  <span className="mt-0.5 inline-flex rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[9px] text-[#94A6C8]">
+                  <span
+                    className={`mt-0.5 inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] ${
+                      isDark
+                        ? 'border-white/10 bg-white/5 text-[#94A6C8]'
+                        : 'border-slate-200 bg-slate-50 text-slate-600'
+                    }`}
+                  >
                     {agent.endpointType}
                   </span>
                 </div>
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-[#94A6C8]">{agent.purpose}</p>
+              <p className={`mt-3 text-xs leading-relaxed ${inkSecondary}`}>{agent.purpose}</p>
               <div
-                className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] font-medium"
-                style={{ color: agent.accent }}
+                className="mt-4 flex items-center justify-between border-t pt-3 text-[11px] font-semibold"
+                style={{
+                  borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+                  color: agent.accent,
+                }}
               >
                 <span>Inspect agent contract</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
@@ -426,16 +578,16 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* COMPLAINT LIFECYCLE ANIMATION */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="m3-glass rounded-[28px] p-6 sm:p-8">
+      {/* COMPLAINT LIFECYCLE */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className={`rounded-[26px] p-6 sm:p-8 ${cardSurface}`}>
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="font-mono text-xs font-semibold tracking-widest text-[#00D5FF] uppercase">
-                Interactive Lifecycle
+              <p className={`font-mono text-xs font-semibold tracking-widest uppercase ${accentBlue}`}>
+                Case Lifecycle
               </p>
-              <h2 className="mt-1 font-display text-2xl font-bold text-[#F4F7FC]">
-                9-Stage Accountability Pipeline
+              <h2 className={`mt-1 font-display text-2xl font-bold ${inkPrimary}`}>
+                End-to-End Accountability Pipeline
               </h2>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -443,13 +595,18 @@ export function LandingPage() {
                 <motion.button
                   key={st.key}
                   type="button"
-                  whileTap={{ scale: 0.92 }}
+                  whileTap={{ scale: 0.94 }}
                   transition={M3_SPRING_EXPRESSIVE}
                   onClick={() => setPreviewStage(idx)}
+                  aria-label={`View stage ${idx + 1}: ${st.label}`}
                   className={`h-8 w-8 rounded-full font-mono text-[11px] transition ${
                     previewStage === idx
-                      ? 'bg-[#00D5FF] font-semibold text-[#080F1F] shadow-[0_0_16px_rgba(0,213,255,0.45)]'
-                      : 'm3-glass-pill text-[#94A6C8] hover:bg-white/12 hover:text-white'
+                      ? isDark
+                        ? 'bg-[#3B82F6] font-semibold text-white shadow-sm'
+                        : 'bg-blue-700 font-semibold text-white shadow-sm'
+                      : isDark
+                        ? 'border border-white/12 bg-white/5 text-[#94A6C8] hover:bg-white/12 hover:text-white'
+                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
                   {idx + 1}
@@ -465,8 +622,14 @@ export function LandingPage() {
             activeOverride={previewStage}
           />
 
-          <div className="m3-glass-elevated mt-6 rounded-[20px] border border-white/12 px-4 py-3 text-xs text-[#C6D3EA]">
-            <strong className="text-[#00D5FF]">
+          <div
+            className={`mt-6 rounded-2xl border px-4 py-3 text-xs ${
+              isDark
+                ? 'border-white/10 bg-[#080F1F]/65 text-[#C6D3EA]'
+                : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            <strong className={accentBlue}>
               Stage {previewStage + 1} — {LIFECYCLE_STAGES[previewStage].label}:
             </strong>{' '}
             {LIFECYCLE_STAGES[previewStage].desc}
@@ -474,104 +637,142 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* REAL-TIME ACCOUNTABILITY & IMPACT STATS */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      {/* PLATFORM CAPABILITY MATRIX (NO HARDCODED FAKE KPI COUNTS) */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-mono text-xs font-semibold tracking-widest text-[#22C98B] uppercase">
-              Transparency & Impact
+            <p className={`font-mono text-xs font-semibold tracking-widest uppercase ${accentGreen}`}>
+              Enterprise Capabilities
             </p>
-            <h2 className="mt-1 font-display text-3xl font-bold text-[#F4F7FC]">
-              Measurable public-service accountability
+            <h2 className={`mt-1 font-display text-3xl font-bold ${inkPrimary}`}>
+              Operational readiness for public-sector teams
             </h2>
           </div>
-          <DemoDataBadge label="DEMO BENCHMARK TARGETS" />
+          <div className="flex items-center gap-2">
+            <ConnectionStatusBadge online={backendOnline} />
+          </div>
         </div>
+
+        <p className={`mb-6 text-xs ${inkMuted}`}>
+          {health
+            ? `Connected to live backend (${health.db_backend ?? 'sqlite'}). Operational metrics are served exclusively inside authenticated role dashboards.`
+            : 'Connect API for live operational metrics. No fabricated telemetry or placeholder KPI counts are displayed on this page.'}
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: 'Specialised AI Agents', val: 6, suffix: '', color: '#00D5FF', desc: 'Coordinated with Python guards' },
-            { label: 'Lifecycle Checkpoints', val: 9, suffix: '', color: '#855BFF', desc: 'Tracked end-to-end visually' },
-            { label: 'Autonomous Auto-Closures', val: 0, suffix: '', color: '#22C98B', desc: 'Hard official_lock red line' },
-            { label: 'Municipal Departments Mapped', val: 7, suffix: '', color: '#16D6B0', desc: 'Deterministic routing matrix' },
-          ].map((item) => (
-            <motion.div
-              key={item.label}
-              whileHover={{ y: -4 }}
-              transition={M3_SPRING_EXPRESSIVE}
-              className="m3-glass m3-shape-morph rounded-[26px] p-6 text-center"
-            >
-              <div className="font-display text-4xl font-bold" style={{ color: item.color }}>
-                <CountUpNumber value={item.val} suffix={item.suffix} />
-              </div>
-              <p className="mt-2 text-sm font-semibold text-[#F4F7FC]">{item.label}</p>
-              <p className="mt-1 text-xs text-[#94A6C8]">{item.desc}</p>
-            </motion.div>
-          ))}
+          {PLATFORM_CAPABILITIES.map((cap) => {
+            const Icon = cap.icon;
+            const color = isDark ? cap.accentDark : cap.accentLight;
+            return (
+              <motion.div
+                key={cap.title}
+                whileHover={{ y: -3 }}
+                transition={M3_SPRING_EXPRESSIVE}
+                className={`rounded-[22px] p-5 ${cardSurface}`}
+              >
+                <div
+                  className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl border ${
+                    isDark ? 'border-white/10 bg-[#080F1F]/65' : 'border-slate-200 bg-slate-50'
+                  }`}
+                  style={{ color }}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className={`font-display text-sm font-semibold ${inkPrimary}`}>{cap.title}</h3>
+                <p className={`mt-1.5 text-xs leading-relaxed ${inkSecondary}`}>{cap.desc}</p>
+              </motion.div>
+            );
+          })}
         </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
           {[
-            { icon: <GitBranch className="h-5 w-5 text-[#855BFF]" />, title: 'Zero Silent Overwrites', text: 'When counter-evidence arrives, revision_count increments and prior conclusions stay preserved inside immutable disputes.' },
-            { icon: <Lock className="h-5 w-5 text-[#FFB547]" />, title: 'Honest Uncertainty Statements', text: 'GPS drift, missing angles, lighting glare, or fallback cosine retrieval are surfaced explicitly instead of masked behind fake confidence.' },
-          ].map((f) => (
-            <motion.div
-              key={f.title}
-              whileHover={{ y: -3 }}
-              transition={M3_SPRING_EXPRESSIVE}
-              className="m3-glass m3-shape-morph flex items-start gap-4 rounded-[24px] p-5"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/6">
-                {f.icon}
-              </div>
-              <div>
-                <h3 className="font-display text-base font-semibold text-[#F4F7FC]">{f.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#94A6C8]">{f.text}</p>
-              </div>
-            </motion.div>
-          ))}
+            {
+              icon: GitBranch,
+              color: isDark ? '#AE91FF' : '#6D28D9',
+              title: 'Zero Silent Overwrites',
+              text: 'When counter-evidence arrives, revision_count increments and prior conclusions stay preserved inside append-only dispute records.',
+            },
+            {
+              icon: Building2,
+              color: isDark ? '#FFB547' : '#B45309',
+              title: 'Explicit Uncertainty Reporting',
+              text: 'GPS drift, missing camera angles, lighting glare, or fallback cosine retrieval are surfaced directly instead of masked behind false confidence.',
+            },
+          ].map((f) => {
+            const Icon = f.icon;
+            return (
+              <motion.div
+                key={f.title}
+                whileHover={{ y: -3 }}
+                transition={M3_SPRING_EXPRESSIVE}
+                className={`flex items-start gap-4 rounded-[22px] p-5 ${cardSurface}`}
+              >
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+                    isDark ? 'border-white/10 bg-white/6' : 'border-slate-200 bg-slate-50'
+                  }`}
+                  style={{ color: f.color }}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className={`font-display text-base font-semibold ${inkPrimary}`}>{f.title}</h3>
+                  <p className={`mt-1 text-xs leading-relaxed ${inkSecondary}`}>{f.text}</p>
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
       </section>
 
       {/* FINAL CTA */}
       <section className="mx-auto max-w-7xl px-4 pt-6 pb-20 sm:px-6 lg:px-8">
         <div
-          style={{ borderRadius: '32px' }}
-          className="m3-glass-elevated gradient-border rounded-[32px] px-6 py-14 text-center sm:px-12"
+          style={{ borderRadius: '28px' }}
+          className={`rounded-[28px] px-6 py-12 text-center sm:px-12 ${
+            isDark
+              ? 'm3-glass-elevated border border-white/12'
+              : 'border border-slate-200 bg-white shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)]'
+          }`}
         >
-          <p className="font-mono text-xs font-semibold tracking-widest text-[#00D5FF] uppercase">
-            Ready to Launch
+          <p className={`font-mono text-xs font-semibold tracking-widest uppercase ${accentBlue}`}>
+            Ready to Deploy
           </p>
-          <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-bold text-[#F4F7FC] sm:text-4xl">
-            Experience transparent civic grievance resolution today.
+          <h2 className={`mx-auto mt-3 max-w-2xl font-display text-3xl font-bold sm:text-4xl ${inkPrimary}`}>
+            Bring verifiable accountability to municipal service operations.
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-[#C6D3EA]">
-            Explore Citizen submission, Department field operations, and the Admin AI Command Centre
-            across every stage of accountability.
+          <p className={`mx-auto mt-3 max-w-xl text-sm ${inkSecondary}`}>
+            Sign in to the Citizen Portal, Department Operations workspace, or Administrator Command
+            Centre backed by live FastAPI orchestration and optional Firebase storage.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <motion.div
-              whileHover={{ y: -2, scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ y: -2, scale: 1.015 }}
+              whileTap={{ scale: 0.98 }}
               transition={M3_SPRING_EXPRESSIVE}
             >
               <Link
                 to="/login"
                 className="btn-gradient-primary inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-white"
               >
-                Launch Interactive Portals <ArrowRight className="h-4 w-4" />
+                Open Operations Console <ArrowRight className="h-4 w-4" />
               </Link>
             </motion.div>
             <motion.div
-              whileHover={{ y: -2, scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ y: -2, scale: 1.015 }}
+              whileTap={{ scale: 0.98 }}
               transition={M3_SPRING_EXPRESSIVE}
             >
               <Link
                 to="/architecture"
-                className="m3-glass-pill inline-flex items-center rounded-full border border-white/20 px-7 py-3 text-sm font-medium text-[#F4F7FC] transition hover:bg-white/12"
+                className={`inline-flex items-center rounded-full border px-7 py-3 text-sm font-medium transition ${
+                  isDark
+                    ? 'border-white/18 bg-white/6 text-[#F4F7FC] hover:bg-white/12'
+                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                }`}
               >
-                View AI Architecture
+                Review AI Architecture
               </Link>
             </motion.div>
           </div>
@@ -581,8 +782,7 @@ export function LandingPage() {
       <AgentDetailDrawer
         agent={selectedAgent}
         health={health}
-        traces={demoTraces}
-        isDemoData={isDemoActive}
+        traces={[]}
         onClose={() => setSelectedAgent(null)}
       />
     </div>

@@ -146,6 +146,39 @@ def seed_admin_from_env(db: Session) -> None:
     db.commit()
 
 
+def verify_firebase_id_token(id_token: str) -> dict:
+    """Verify a Firebase ID token against Google public certs (Admin SDK when configured, else google-auth)."""
+    project_id = settings.firebase_project_id
+    try:
+        from .firebase_service import get_firebase_app, is_firebase_configured
+
+        if is_firebase_configured():
+            from firebase_admin import auth as fb_auth
+
+            app = get_firebase_app()
+            return fb_auth.verify_id_token(id_token, app=app, check_revoked=False)
+    except Exception:
+        # Fall through to public cert verification only if Admin SDK is unconfigured/unavailable
+        pass
+
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token as google_id_token
+
+        expected_aud = project_id if project_id and "your-firebase" not in project_id.lower() else None
+        req = google_requests.Request()
+        claims = google_id_token.verify_firebase_token(id_token, req, audience=expected_aud)
+        if not claims or not claims.get("sub"):
+            raise ValueError("Missing subject claim in Firebase token.")
+        return dict(claims)
+    except Exception as exc:
+        raise _api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "INVALID_FIREBASE_TOKEN",
+            f"Firebase ID token verification failed: {exc}",
+        ) from exc
+
+
 def serialize_user(user: User) -> dict:
     return {
         "id": user.id,
@@ -156,6 +189,17 @@ def serialize_user(user: User) -> dict:
         "department": user.department,
         "ward": user.ward,
         "phone": user.phone,
+        "state": user.state,
+        "district": user.district,
+        "city": user.city,
+        "municipal_authority": user.municipal_authority,
+        "ward_number": user.ward_number,
+        "ward_name": user.ward_name,
+        "residential_address": user.residential_address,
+        "pin_code": user.pin_code,
+        "firebase_uid": user.firebase_uid,
+        "auth_provider": user.auth_provider or "local",
+        "email_verified": bool(user.email_verified),
         "status": user.status,
         "created_at": user.created_at,
         "last_login_at": user.last_login_at,

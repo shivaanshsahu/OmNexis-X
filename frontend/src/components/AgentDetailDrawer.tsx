@@ -7,14 +7,13 @@ import type { AgentVisualState, CoreAgentMeta } from '../types/ui';
 import { drawerRightVariants, modalBackdropVariants } from '../animations/variants';
 import { formatDateTime } from '../utils/format';
 import { AgentIcon } from './AgentCard';
-import { DemoDataBadge } from './DemoDataBadge';
+import { ConnectionStatusBadge } from './ConnectionStatusBadge';
 
 interface AgentDetailDrawerProps {
   agent: CoreAgentMeta | null;
   state?: AgentVisualState;
   health: HealthResponse | null;
   traces: AgentTrace[];
-  isDemoData: boolean;
   onClose: () => void;
 }
 
@@ -23,7 +22,6 @@ export function AgentDetailDrawer({
   state = 'Idle',
   health,
   traces,
-  isDemoData,
   onClose,
 }: AgentDetailDrawerProps) {
   useEffect(() => {
@@ -105,7 +103,7 @@ export function AgentDetailDrawer({
                     <Cpu className="h-4 w-4 text-[#00D5FF]" />
                     Backend Model Configuration
                   </span>
-                  {!health && <DemoDataBadge label="UNCONNECTED" />}
+                  <ConnectionStatusBadge online={Boolean(health)} />
                 </div>
                 {health ? (
                   <div className="mt-2.5 space-y-1.5 font-mono text-[11px] text-[#4CE1FF]">
@@ -182,7 +180,7 @@ export function AgentDetailDrawer({
                   <h4 className="text-[11px] font-semibold tracking-wider text-[#94A6C8] uppercase">
                     Recent Execution Logs
                   </h4>
-                  {isDemoData && <DemoDataBadge label="OFFLINE" />}
+                  <ConnectionStatusBadge online={Boolean(health)} />
                 </div>
                 {relevantTraces.length === 0 ? (
                   <p className="rounded-[22px] border border-dashed border-white/15 p-4 text-center text-xs text-[#94A6C8]">

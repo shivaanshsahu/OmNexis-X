@@ -116,19 +116,19 @@ export function AgentCard({
         </span>
       </div>
 
-      <h4 className="mt-3 font-display text-sm font-semibold text-[#F4F7FC] transition-colors group-hover:text-[#4CE1FF]">
+      <h4 className="mt-3 font-display text-sm font-semibold text-[var(--ink-primary)] transition-colors group-hover:text-[#1D4ED8] dark:group-hover:text-[#4CE1FF]">
         {agent.label}
       </h4>
-      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#A8B8D8]">{currentTask}</p>
+      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">{currentTask}</p>
 
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[10px] font-mono text-[#94A6C8]">
-        <span className="inline-flex items-center gap-1 text-[#D6E1F5]">
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[10px] font-mono text-[var(--ink-muted)]">
+        <span className="inline-flex items-center gap-1 text-[var(--ink-secondary)]">
           <Activity className="h-3 w-3" style={{ color: agent.accent }} />
           {processedCount} events
         </span>
         <span>{lastActivity ? formatRelativeTime(lastActivity) : 'Standby'}</span>
       </div>
-      <p className="mt-1.5 truncate font-mono text-[10px] text-[#8FA4C9]">
+      <p className="mt-1.5 truncate font-mono text-[10px] text-[var(--ink-muted)]">
         {modelName ? modelName : 'Model: awaiting /api/health'}
       </p>
     </motion.button>

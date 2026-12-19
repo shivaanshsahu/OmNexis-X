@@ -22,7 +22,7 @@ import { ErrorState } from '../../components/ErrorState';
 
 export function DepartmentOverviewPage() {
   const [deptFilter, setDeptFilter] = useState<Department | ''>('');
-  const { grievances, loading, error, isDemoData, reload } = useGrievances({ department: deptFilter });
+  const { grievances, loading, error, reload } = useGrievances({ department: deptFilter });
 
   if (loading) return <LoadingState cards={6} />;
   if (error) return <ErrorState message={error} onRetry={() => void reload()} />;
@@ -74,7 +74,6 @@ export function DepartmentOverviewPage() {
             { key: 'resolved', name: 'Resolved', color: '#22C98B' },
             { key: 'disputed', name: 'Disputed/Esc', color: '#FF5B6E' },
           ]}
-          isDemoData={isDemoData}
           height={270}
         />
 

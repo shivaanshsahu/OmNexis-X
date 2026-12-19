@@ -1,0 +1,24 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "auth_sessions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.hasChildren(['last_seen', 'provider']) && newData.child('last_seen').isString() && newData.child('provider').isString() && !newData.hasChild('role') && !newData.hasChild('phone') && !newData.hasChild('mobile_number') && !newData.hasChild('residential_address') && !newData.hasChild('pin_code') && !newData.hasChild('password')",
+        "last_seen": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "provider": {
+          ".validate": "newData.isString() && (newData.val() === 'password' || newData.val() === 'google.com')"
+        },
+        "email_verified": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

@@ -21,12 +21,12 @@ import { DataChart } from '../../components/DataChart';
 import { ComplaintCard } from '../../components/ComplaintCard';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
-import { DemoDataBadge } from '../../components/DemoDataBadge';
+import { ConnectionStatusBadge } from '../../components/ConnectionStatusBadge';
 
 export function CitizenOverviewPage() {
   const { session } = useAuth();
-  const { dataVersion } = useDataSource();
-  const { grievances, loading, error, isDemoData, reload } = useGrievances();
+  const { backendOnline, dataVersion } = useDataSource();
+  const { grievances, loading, error, reload } = useGrievances();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function CitizenOverviewPage() {
             <h1 className="font-display text-2xl font-bold text-[#F4F7FC]">
               Welcome back, {session?.name.split(' ')[0] ?? 'Resident'}
             </h1>
-            {isDemoData && <DemoDataBadge />}
+            <ConnectionStatusBadge online={backendOnline} />
           </div>
           <p className="mt-1 text-xs text-[#94A6C8]">
             Report public hazards, verify department updates, and track every official approval checkpoint.
@@ -103,7 +103,6 @@ export function CitizenOverviewPage() {
           subtitle="Breakdown across civic resolution stages"
           type="donut"
           data={distribution}
-          isDemoData={isDemoData}
           height={265}
         />
 

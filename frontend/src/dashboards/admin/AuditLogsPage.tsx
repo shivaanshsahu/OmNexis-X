@@ -5,7 +5,6 @@ import { useDataSource } from '../../context/DataSourceContext';
 import { fetchAllAuditLogs } from '../../services/civicService';
 import type { AuditLog } from '../../types/contract';
 import { formatDateTime } from '../../utils/format';
-import { DemoDataBadge } from '../../components/DemoDataBadge';
 
 export function AuditLogsPage() {
   const { dataVersion } = useDataSource();
