@@ -68,7 +68,7 @@ Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/front
 
 ---
 
-## 4. SQLAlchemy 2.0 Schema (5 Portable Tables)
+## 4. SQLAlchemy 2.0 Schema (7 Portable Tables)
 
 Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero query changes.
 
@@ -129,9 +129,41 @@ Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero q
 - `from_status` (`String(40)`, nullable), `to_status` (`String(40)`, nullable)
 - `rationale` (`Text`, nullable), `metadata_json` (`JSON`), `created_at` (`String(30)`)
 
+### 6. `users` (Real Auth & RBAC Accounts)
+- `id` (`String(36)` PK), `username` (`String(80)` UNIQUE, indexed), `email` (`String(160)` UNIQUE, nullable, indexed)
+- `full_name` (`String(120)`), `password_hash` (`String(255)` — salted `scrypt`, never plaintext)
+- `role` (`String(32)` — `CITIZEN` | `DEPARTMENT_OFFICIAL` | `ADMINISTRATOR`)
+- `department` (`String(60)`, nullable), `ward` (`String(80)`, nullable), `phone` (`String(40)`, nullable)
+- `status` (`String(20)` — `ACTIVE` | `SUSPENDED`), `created_at` (`String(30)`), `last_login_at` (`String(30)`, nullable)
+
+### 7. `notifications` (Persistent Role & User Alerts)
+- `id` (`String(36)` PK), `recipient_role` (`String(32)`, indexed), `recipient_user_id` (`String(36)`, nullable, indexed)
+- `grievance_id` (`String(36)` FK -> `grievances.id`, CASCADE, nullable)
+- `title` (`String(160)`), `message` (`Text`), `type` (`String(20)` — `info` | `success` | `warning` | `alert`)
+- `read` (`Boolean`, default `False`), `created_at` (`String(30)`)
+
 ---
 
 ## 5. Role-Scoped REST API Endpoints
+
+### Authentication & RBAC Endpoints
+- `POST /api/auth/login` (`JSON`: `{ "identifier": "username-or-email", "password": "..." }`) — Verifies salted `scrypt` hash, returns `{ "access_token": "...", "token_type": "bearer", "user": { ... } }`.
+- `POST /api/auth/register` (`JSON`: `{ "full_name": "...", "email": "...", "password": "...", "username"?: "...", "phone"?: "...", "ward"?: "..." }`) — Creates real `CITIZEN` account and returns bearer token + user.
+- `GET /api/auth/me` — Returns authenticated user profile (`401` if invalid/missing token).
+- Protected write endpoints (`/api/citizen/**`, `/api/department/**`, `/api/admin/**`, `/api/users/**`) require `Authorization: Bearer <token>` and enforce server-side role checks (`401` unauthenticated, `403` wrong role). Admin account is seeded idempotently from env (`ADMIN_USERNAME`, `ADMIN_PASSWORD`) — never hardcoded.
+
+### Notifications & User Management Endpoints
+- `GET /api/notifications` — Authenticated user/role notifications.
+- `POST /api/notifications/{notification_id}/read` — Marks notification read.
+- `POST /api/notifications/read-all` — Marks visible notifications read.
+- `GET /api/users` (`ADMINISTRATOR`) — Lists real user accounts (never returns `password_hash`).
+- `POST /api/users` (`ADMINISTRATOR`) — Creates real `CITIZEN` / `DEPARTMENT_OFFICIAL` / `ADMINISTRATOR` account with hashed password.
+- `PATCH /api/users/{user_id}` (`ADMINISTRATOR`) — Updates role, department, ward, or `status`.
+
+### Global Admin Telemetry Feeds
+- `GET /api/traces` (`ADMINISTRATOR`) — Recent `agent_traces` across all grievances (optional `?agent_name=...&fallback_only=true`).
+- `GET /api/disputes` (`CITIZEN` / `ADMINISTRATOR`) — Immutable dispute records (citizens see their own cases; admins see all).
+- `GET /api/audit-logs` (`ADMINISTRATOR`) — Append-only `audit_logs` across all grievances.
 
 ### System & Shared Read Endpoints
 - `GET /api/health` — DB dialect (`sqlite`/`postgresql`), key readiness booleans & pool count (**zero secrets**), configured model IDs:

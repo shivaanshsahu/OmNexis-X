@@ -1,0 +1,332 @@
+:root {
+  --bg-midnight: #080F1F;
+  --bg-surface: #101D35;
+  --bg-surface-elevated: #152544;
+  --bg-glass: rgba(13, 24, 46, 0.6);
+  --bg-glass-strong: rgba(12, 22, 44, 0.78);
+  --accent-electric: #3478F6;
+  --accent-cyan: #00D5FF;
+  --accent-purple: #855BFF;
+  --accent-teal: #16D6B0;
+  --status-success: #22C98B;
+  --status-warning: #FFB547;
+  --status-alert: #FF5B6E;
+  --text-primary: #F4F7FC;
+  --text-secondary: #C6D3EA;
+  --text-muted: #94A6C8;
+  --border-glass: rgba(186, 208, 245, 0.16);
+  --border-strong: rgba(0, 213, 255, 0.34);
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Material 3 Expressive Shape Scale */
+  --m3-shape-xs: 10px;
+  --m3-shape-sm: 14px;
+  --m3-shape-md: 20px;
+  --m3-shape-lg: 28px;
+  --m3-shape-xl: 34px;
+  --m3-shape-full: 9999px;
+
+  /* Material 3 Expressive Motion Curves */
+  --m3-ease-expressive: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --m3-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-midnight);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-midnight);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080F1F;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 166, 200, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 213, 255, 0.48);
+}
+
+/* Material 3 Expressive frosted glass surfaces — GPU-friendly compositing (no per-card SVG noise). */
+.glass-panel,
+.m3-glass {
+  background-color: rgba(13, 24, 46, 0.72);
+  background-image:
+    radial-gradient(125% 95% at 8% 0%, rgba(255, 255, 255, 0.08) 0%, rgba(0, 213, 255, 0.03) 34%, transparent 64%),
+    linear-gradient(155deg, rgba(22, 39, 72, 0.62) 0%, rgba(11, 22, 44, 0.56) 56%, rgba(22, 30, 64, 0.58) 100%);
+  -webkit-backdrop-filter: blur(8px) saturate(125%);
+  backdrop-filter: blur(8px) saturate(125%);
+  border: 1px solid rgba(186, 208, 245, 0.16);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 213, 255, 0.05),
+    0 18px 40px -22px rgba(2, 8, 24, 0.84);
+}
+
+.glass-panel-strong,
+.m3-glass-elevated {
+  background-color: rgba(11, 20, 40, 0.82);
+  background-image:
+    radial-gradient(120% 90% at 10% 0%, rgba(255, 255, 255, 0.11) 0%, rgba(0, 213, 255, 0.05) 36%, transparent 66%),
+    linear-gradient(155deg, rgba(24, 42, 78, 0.72) 0%, rgba(10, 20, 40, 0.66) 58%, rgba(20, 28, 60, 0.7) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid rgba(196, 216, 248, 0.22);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(133, 91, 255, 0.12),
+    0 24px 60px -22px rgba(1, 6, 20, 0.9),
+    0 0 0 0.5px rgba(0, 213, 255, 0.08);
+}
+
+.m3-glass-pill {
+  border-radius: var(--m3-shape-full);
+  background-color: rgba(16, 30, 56, 0.56);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(16, 32, 62, 0.5) 56%,
+    rgba(0, 213, 255, 0.06) 100%
+  );
+  border: 1px solid rgba(186, 208, 245, 0.18);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.14),
+    0 8px 20px -12px rgba(2, 8, 24, 0.68);
+  transition:
+    border-color 0.2s var(--m3-ease-expressive),
+    background-color 0.2s var(--m3-ease-expressive),
+    transform 0.2s var(--m3-ease-expressive);
+}
+
+.m3-glass-pill:hover {
+  background-color: rgba(28, 52, 92, 0.68);
+  border-color: rgba(0, 213, 255, 0.36);
+}
+
+.m3-shape-morph {
+  transition: border-radius 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+/* Crisp static conic gradient border (avoids per-frame mask repaint lag) */
+.gradient-border {
+  position: relative;
+  border-radius: 1rem;
+  isolation: isolate;
+}
+
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from 135deg,
+    rgba(0, 213, 255, 0.55),
+    rgba(52, 120, 246, 0.18),
+    rgba(133, 91, 255, 0.55),
+    rgba(22, 214, 176, 0.22),
+    rgba(0, 213, 255, 0.55)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Atmospheric grid & dot patterns */
+.civix-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(148, 166, 200, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 166, 200, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.civix-dot-bg {
+  background-image: radial-gradient(rgba(0, 213, 255, 0.18) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.animate-grid-drift {
+  animation: none;
+}
+
+@keyframes flowDash {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+.animate-flow-dash {
+  animation: flowDash 2.2s linear infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(21, 37, 68, 0.6) 25%,
+    rgba(52, 120, 246, 0.14) 50%,
+    rgba(21, 37, 68, 0.6) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
+/* Subtle text gradient */
+.text-gradient-civix {
+  background: linear-gradient(110deg, #F4F7FC 0%, #00D5FF 42%, #855BFF 78%, #16D6B0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Material 3 Expressive Pill CTA */
+.btn-gradient-primary {
+  border-radius: var(--m3-shape-full);
+  background: linear-gradient(135deg, #00B8F0 0%, #3478F6 48%, #855BFF 100%);
+  background-size: 170% 170%;
+  background-position: 0% 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition:
+    transform 0.22s var(--m3-ease-expressive),
+    box-shadow 0.26s var(--m3-ease-expressive),
+    background-position 0.38s var(--m3-ease-expressive),
+    filter 0.22s ease;
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(8, 15, 31, 0.25),
+    0 12px 30px -12px rgba(0, 213, 255, 0.68),
+    0 4px 14px -8px rgba(133, 91, 255, 0.55);
+}
+
+.btn-gradient-primary:hover {
+  background-position: 100% 50%;
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 rgba(8, 15, 31, 0.22),
+    0 16px 40px -10px rgba(0, 213, 255, 0.85),
+    0 6px 20px -8px rgba(133, 91, 255, 0.72);
+}
+
+.btn-gradient-primary:active {
+  transform: scale(0.975);
+}
+
+/* Leaflet dark styling overrides */
+.leaflet-container {
+  background: #080F1F !important;
+  background-image:
+    linear-gradient(to right, rgba(0, 213, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 213, 255, 0.06) 1px, transparent 1px) !important;
+  background-size: 40px 40px !important;
+  font-family: var(--font-sans) !important;
+  color: #F4F7FC !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: rgba(14, 26, 50, 0.9) !important;
+  color: #F4F7FC !important;
+  border: 1px solid rgba(0, 213, 255, 0.3) !important;
+  border-radius: var(--m3-shape-md) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.14),
+    0 20px 45px rgba(0, 0, 0, 0.65) !important;
+}
+
+.leaflet-popup-tip {
+  background: rgba(14, 26, 50, 0.9) !important;
+  border: 1px solid rgba(0, 213, 255, 0.22);
+}
+
+.leaflet-popup-close-button {
+  color: #94A6C8 !important;
+}
+
+.leaflet-popup-close-button:hover {
+  color: #F4F7FC !important;
+}
+
+.leaflet-control-zoom a {
+  background: rgba(16, 29, 53, 0.88) !important;
+  color: #F4F7FC !important;
+  border-color: rgba(186, 208, 245, 0.22) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.leaflet-control-zoom a:hover {
+  background: rgba(52, 120, 246, 0.38) !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(8, 15, 31, 0.72) !important;
+  color: rgba(148, 166, 200, 0.72) !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: rgba(0, 213, 255, 0.8) !important;
+}
+
+/* Midnight navy theme filter for keyless OpenStreetMap tiles */
+.civix-dark-tiles {
+  filter: invert(100%) hue-rotate(192deg) brightness(86%) contrast(96%) saturate(78%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-grid-drift,
+  .animate-flow-dash,
+  .gradient-border::before,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+
+  .m3-shape-morph,
+  .m3-glass-pill,
+  .btn-gradient-primary {
+    transition: none !important;
+  }
+}
