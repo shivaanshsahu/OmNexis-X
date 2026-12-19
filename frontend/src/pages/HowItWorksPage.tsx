@@ -7,48 +7,48 @@ import { useTheme } from '../context/ThemeContext';
 
 const WORKFLOW_STEPS = [
   {
-    code: 'T0',
-    title: 'Resident Reports Standing Water (No gate_label)',
+    code: 'Stage 1',
+    title: 'Resident Reports Standing Water (Optional Landmark Omitted)',
     status: 'ASSIGNED' as const,
     stage: 3,
-    actor: 'Citizen -> Intake, Investigation, Routing, Coordination',
+    actor: 'Citizen → Automated Intake, Investigation, Routing & Coordination',
     colorDark: '#60A5FA',
     colorLight: '#1D4ED8',
     detail:
-      'A resident submits standing-water evidence near a school corridor without specifying North or South Gate. CIVIX AI proceeds with non-blocking intake, routes the ticket safely to Stormwater & Drainage, and logs missing gate_label as explicit uncertainty.',
+      'A resident submits standing-water evidence near a school corridor without specifying the North or South Gate. CIVIX AI proceeds smoothly without blocking the complaint, assigns it to Stormwater & Drainage, and notes the missing landmark as an open detail to confirm.',
   },
   {
-    code: 'T1',
+    code: 'Stage 2',
     title: 'Department Clears North Gate Drain & Uploads Media',
     status: 'PENDING_VERIFICATION' as const,
     stage: 6,
-    actor: 'Department Official -> Verification Agent + official_lock',
+    actor: 'Department Official → Photo Verification & Official Lock',
     colorDark: '#FFB547',
     colorLight: '#B45309',
     detail:
-      'The assigned field team clears the North Gate drain and uploads completion photo or video evidence. Verification transitions the ticket strictly to PENDING_VERIFICATION — never auto-CLOSED. official_lock remains TRUE awaiting human review.',
+      'The assigned field team clears the North Gate drain and uploads completion photo or video evidence. Verification moves the complaint strictly to Pending Verification — never automatically closed. The case remains locked awaiting authorised human review.',
   },
   {
-    code: 'T2',
+    code: 'Stage 3',
     title: 'Resident Disputes With Opposite-Side Counter-Evidence',
     status: 'DISPUTED' as const,
     stage: 6,
-    actor: 'Citizen -> Investigation (geo_check) -> Verification -> Escalation',
+    actor: 'Citizen → Location Check → Verification → Escalation',
     colorDark: '#FF5B6E',
     colorLight: '#BE123C',
     detail:
-      'Counter-evidence is submitted across the road centerline. Deterministic geo_check evaluates OPPOSITE_SIDE -> NO_MERGE even when semantic text similarity is high. An immutable dispute record is appended, revision_count increments, and the case escalates to Administrator Review.',
+      'Counter-evidence is submitted from the opposite side of the road. Our location boundary check detects that the pins are across the road and prevents merging the two issues, even if the descriptions sound similar. A permanent dispute record is added, the revision counter updates, and the case escalates for Administrator Review.',
   },
   {
-    code: 'T3',
+    code: 'Stage 4',
     title: 'Authorised Official Records Explicit Decision',
     status: 'CLOSED' as const,
     stage: 8,
-    actor: 'Administrator (human:official) -> POST /api/admin/grievances/{id}/decision',
+    actor: 'Authorised Municipal Administrator · Official Sign-Off',
     colorDark: '#22C98B',
     colorLight: '#047857',
     detail:
-      'An authorised administrator reviews both curb locations side by side with map pins and evidence media, then records an explicit decision (SPLIT_NEW_CASE, MARK_PARTIAL, REOPEN, or APPROVE_CLOSE) with written rationale. Audit logs and disputes remain immutable.',
+      'An authorised administrator reviews both locations side by side with map pins and evidence media, then records an explicit decision (Split into New Case, Mark Partially Resolved, Reopen, or Approve & Close) with written rationale. All audit history and disputes remain permanently preserved.',
   },
 ];
 
@@ -82,16 +82,16 @@ export function HowItWorksPage() {
               : 'border-slate-200 bg-slate-100 text-slate-600'
           }`}
         >
-          <FileText className="h-3 w-3" /> Workflow Documentation
+          <FileText className="h-3 w-3" /> Workflow Guide
         </span>
       </div>
       <h1 className={`mt-2 font-display text-4xl font-bold ${inkPrimary}`}>
-        Opposite-Side Municipal Drainage Dispute (T0 -&gt; T3)
+        Opposite-Side Municipal Drainage Dispute (Stages 1 to 4)
       </h1>
       <p className={`mt-3 max-w-3xl text-sm leading-relaxed ${inkSecondary}`}>
-        Illustrative operational walkthrough documenting how geospatial centerline checks,
-        immutable disputes, and the Official Decision Authority Lock prevent silent duplicate merges
-        and premature closures. This page is product documentation and not live backend case data.
+        Illustrative walkthrough showing how road-side location checks, permanent dispute records,
+        and mandatory Official Approval prevent accidental duplicate merges and premature closures.
+        This page explains the workflow and is not live case data.
       </p>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -132,8 +132,8 @@ export function HowItWorksPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="font-mono text-xs font-bold" style={{ color: currentColor }}>
-              STEP {current.code} · {current.status}
+            <span className="font-mono text-xs font-bold uppercase" style={{ color: currentColor }}>
+              {current.code} · {current.status.replace(/_/g, ' ')}
             </span>
             <h2 className={`mt-1 font-display text-2xl font-bold ${inkPrimary}`}>
               {current.title}
@@ -142,7 +142,7 @@ export function HowItWorksPage() {
           </div>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium ${
-              current.code === 'T3'
+              current.code === 'Stage 4'
                 ? isDark
                   ? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-300'
                   : 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -151,12 +151,12 @@ export function HowItWorksPage() {
                   : 'border-amber-200 bg-amber-50 text-amber-800'
             }`}
           >
-            {current.code === 'T3' ? (
+            {current.code === 'Stage 4' ? (
               <CheckCircle2 className="h-3.5 w-3.5" />
             ) : (
               <Lock className="h-3.5 w-3.5" />
             )}
-            {current.code === 'T3' ? 'Official Decision Logged' : 'official_lock = true'}
+            {current.code === 'Stage 4' ? 'Official Decision Logged' : 'Locked for Official Review'}
           </span>
         </div>
 
@@ -165,7 +165,7 @@ export function HowItWorksPage() {
         <div className="mt-8">
           <TrackingPipeline
             status={current.status}
-            officialLock={current.code !== 'T3'}
+            officialLock={current.code !== 'Stage 4'}
             orientation="horizontal"
             activeOverride={current.stage}
           />
@@ -176,24 +176,42 @@ export function HowItWorksPage() {
             isDark ? 'border-white/10' : 'border-slate-200'
           }`}
         >
-          <Link
-            to="/login"
-            className="btn-gradient-primary inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-white"
-          >
-            Open Operations Console <ArrowRight className="h-4 w-4" />
-          </Link>
-          <div
-            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[11px] ${
-              isDark
-                ? 'border-white/10 bg-[#080F1F]/70 text-[#94A6C8]'
-                : 'border-slate-200 bg-slate-50 text-slate-700'
-            }`}
-          >
-            <MapPin className={`h-3.5 w-3.5 ${isDark ? 'text-[#00D5FF]' : 'text-blue-600'}`} />
-            North Gate Drain != South Gate Drain
-            <TriangleAlert
-              className={`h-3.5 w-3.5 ${isDark ? 'text-[#FF5B6E]' : 'text-rose-600'}`}
-            />
+          <span className={`inline-flex items-center gap-1.5 text-xs ${inkMuted}`}>
+            <MapPin className="h-3.5 w-3.5 text-[#00D5FF]" /> North Gate vs. South Gate separation preserved
+          </span>
+          <span className={`inline-flex items-center gap-1.5 text-xs ${inkMuted}`}>
+            <TriangleAlert className="h-3.5 w-3.5 text-[#FFB547]" /> Permanent dispute &amp; audit trail
+          </span>
+          <div className="ml-auto flex gap-2">
+            {active > 0 && (
+              <button
+                type="button"
+                onClick={() => setActive((a) => a - 1)}
+                className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${
+                  isDark
+                    ? 'border-white/15 text-[#C6D3EA] hover:bg-white/10'
+                    : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                Previous
+              </button>
+            )}
+            {active < WORKFLOW_STEPS.length - 1 ? (
+              <button
+                type="button"
+                onClick={() => setActive((a) => a + 1)}
+                className="btn-gradient-primary inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-white"
+              >
+                Next Stage <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <Link
+                to="/register"
+                className="btn-gradient-primary inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-white"
+              >
+                File a Grievance <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
         </div>
       </motion.div>

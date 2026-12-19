@@ -324,7 +324,7 @@ export function LandingPage() {
                         isDark ? 'text-amber-300' : 'text-amber-700'
                       }`}
                     >
-                      <Lock className="h-3 w-3 shrink-0" /> OFFICIAL_LOCK = TRUE
+                      <Lock className="h-3 w-3 shrink-0" /> OFFICIAL REVIEW LOCK
                     </div>
                     <p className={`mt-1.5 text-[11px] font-semibold ${inkPrimary}`}>
                       Awaiting Human Sign-Off
@@ -397,7 +397,7 @@ export function LandingPage() {
             {
               icon: Scale,
               title: 'Mandatory Human Authority',
-              desc: 'An authorised municipal official always retains final decision authority. Neither automated confidence nor uploads can release official_lock.',
+              desc: 'An authorised municipal official always retains final decision authority. Neither automated confidence nor uploads can bypass the official approval lock.',
               accent: isDark ? '#FFB547' : '#B45309',
             },
           ].map((card) => {
@@ -463,7 +463,7 @@ export function LandingPage() {
             {
               step: '02',
               title: 'Investigate & Route',
-              desc: 'Semantic retrieval combined with deterministic geo_check blocks blind merges while routing assigns the accountable municipal unit.',
+              desc: 'Smart search combined with road-side location checks blocks accidental duplicate merges while assigning the accountable municipal unit.',
               color: isDark ? '#00D5FF' : '#0284C7',
             },
             {

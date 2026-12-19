@@ -58,7 +58,7 @@ Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/front
 - `EvidenceRole`: `RESIDENT_INITIAL` | `DEPT_PROGRESS` | `DEPT_COMPLETION` | `RESIDENT_DISPUTE` | `OFFICIAL_INSPECTION`
 - `DisputeType`: `OPPOSITE_SIDE_UNRESOLVED` | `PARTIAL_RESOLUTION` | `EVIDENCE_CONTRADICTION` | `DEPT_REJECTION` | `WRONG_DEPARTMENT` | `DUPLICATE_REJECTED` | `MANUAL_ESCALATION`
 - `DisputeStatus`: `OPEN` | `UNDER_ADMIN_REVIEW` | `UPHELD_REOPENED` | `UPHELD_SPLIT_SCOPE` | `DISMISSED_BY_OFFICIAL`
-- `AdminAction`: `APPROVE_CLOSE` | `REQUEST_MORE_EVIDENCE` | `MARK_PARTIAL` | `REOPEN` | `SPLIT_NEW_CASE` | `REASSIGN_DEPT` | `DISMISS_DISPUTE`
+- `AdminAction`: `ACCEPT_REQUEST` | `APPROVE_CLOSE` | `REQUEST_MORE_EVIDENCE` | `MARK_PARTIAL` | `REOPEN` | `SPLIT_NEW_CASE` | `REASSIGN_DEPT` | `DISMISS_DISPUTE`
 - `AgentName`: `intake` | `investigation` | `routing` | `coordination` | `verification` | `escalation` | `safety` | `symbolic_guard` | `human:official`
 - `EndpointType`: `chat_completions` | `embeddings` | `reranking` | `systemone` | `vision_chat` | `safety_guard` | `local_python` | `local_cosine_fallback`
 - `TracePhase`: `PLAN` | `TOOL_CALL` | `TOOL_RESULT` | `UNCERTAINTY` | `DECISION`

@@ -36,16 +36,7 @@ export function DataSourceBanner() {
           >
             API UNREACHABLE:
           </strong>{' '}
-          Cannot reach{' '}
-          <code
-            className={cn(
-              'rounded px-1.5 py-0.5 font-mono text-[11px]',
-              isDark ? 'bg-rose-950/60 text-rose-200' : 'bg-rose-100 text-rose-800',
-            )}
-          >
-            {API_BASE_URL}
-          </code>
-          . No offline or cached fallback is active. All write and verification actions remain disabled until FastAPI reconnects.
+          Cannot reach the live backend service. All write and verification actions remain paused until the connection is restored.
         </span>
       </div>
       <button

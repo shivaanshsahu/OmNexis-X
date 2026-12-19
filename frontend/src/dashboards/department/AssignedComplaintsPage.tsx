@@ -38,7 +38,7 @@ export function AssignedComplaintsPage() {
         note: 'Accepted from department queue.',
       });
       bumpDataVersion();
-      notify({ type: 'success', title: `Accepted ${id}`, message: 'Case moved to IN_PROGRESS.' });
+      notify({ type: 'success', title: `Accepted ${id}`, message: 'Case moved to In Progress.' });
     } catch (err) {
       notify({ type: 'error', title: 'Accept Failed', message: err instanceof Error ? err.message : 'Error' });
     } finally {

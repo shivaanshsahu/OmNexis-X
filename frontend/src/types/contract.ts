@@ -52,6 +52,7 @@ export type DisputeStatus =
   | 'DISMISSED_BY_OFFICIAL';
 
 export type AdminAction =
+  | 'ACCEPT_REQUEST'
   | 'APPROVE_CLOSE'
   | 'REQUEST_MORE_EVIDENCE'
   | 'MARK_PARTIAL'

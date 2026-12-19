@@ -43,6 +43,7 @@ import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { Modal } from '../components/Modal';
 import { ConnectionStatusBadge } from '../components/ConnectionStatusBadge';
+import { RefreshButton } from '../components/RefreshButton';
 
 type BottomTab = 'all' | 'department' | 'evidence' | 'ai' | 'disputes' | 'audit';
 
@@ -186,13 +187,7 @@ export function ComplaintDetailsPage() {
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void reload()}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#080F1F]/65 px-3.5 py-2 text-xs font-medium text-[#C6D3EA] hover:bg-white/10"
-        >
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
-        </button>
+        <RefreshButton onRefresh={() => reload()} label="Refresh Case" />
       </div>
 
       {/* Main 2-column split: LEFT (Complaint & Evidence & Map) | RIGHT (Status, AI Summary & Actions) */}
@@ -226,7 +221,7 @@ export function ComplaintDetailsPage() {
                   {g.side_of_road}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#94A6C8]">
-                  {g.gate_label ?? 'gate_label omitted (non-blocking)'}
+                  {g.gate_label ?? 'Landmark not provided (optional)'}
                 </p>
               </div>
             </div>
@@ -319,7 +314,7 @@ export function ComplaintDetailsPage() {
                       void runAction(async () => {
                         const res = await confirmResolution(g.id, {
                           ...(session?.userId ? { citizen_id: session.userId } : {}),
-                          note: 'Resident confirmed resolution. official_lock remains active.',
+                          note: 'Resident confirmed resolution. Official review lock remains active.',
                         });
                         setDetail(res);
                         notify({
@@ -359,7 +354,7 @@ export function ComplaintDetailsPage() {
                             note: 'Accepted assignment and dispatched field team.',
                           });
                           setDetail(res);
-                          notify({ type: 'success', title: 'Complaint Accepted', message: 'Status moved to IN_PROGRESS.' });
+                          notify({ type: 'success', title: 'Complaint Accepted', message: 'Status moved to In Progress.' });
                         })
                       }
                       className="btn-gradient-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white"
@@ -412,6 +407,69 @@ export function ComplaintDetailsPage() {
 
               {role === 'ADMINISTRATOR' && (
                 <>
+                  {g.status !== 'CLOSED' && (g.dept_ack_status !== 'ACCEPTED' || g.status === 'OPEN' || g.status === 'ASSIGNED') && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(async () => {
+                          const res = await submitAdminDecision(g.id, {
+                            actor_id: session?.userId ?? 'administrator',
+                            actor_role: 'ADMINISTRATOR',
+                            action: 'ACCEPT_REQUEST',
+                            rationale: 'Complaint request accepted by Authorised Administrator and moved to active resolution.',
+                            override_dispute_warning: false,
+                          });
+                          setDetail(res);
+                          notify({
+                            type: 'success',
+                            title: 'Request Accepted',
+                            message: 'Complaint is now In Progress and the citizen has been notified.',
+                          });
+                        })
+                      }
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#38BDF8]/50 bg-[#38BDF8]/15 px-4 py-2.5 text-xs font-semibold text-[#7BE9FF] transition hover:bg-[#38BDF8]/25 disabled:opacity-45"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Accept Request
+                    </button>
+                  )}
+
+                  {g.status !== 'CLOSED' && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (openDisputes.length > 0) {
+                          setAdminAction('APPROVE_CLOSE');
+                          setAdminRationale('Issue verified and resolved by Authorised Administrator.');
+                          setOverrideDispute(false);
+                          setAdminOpen(true);
+                          return;
+                        }
+                        void runAction(async () => {
+                          const res = await submitAdminDecision(g.id, {
+                            actor_id: session?.userId ?? 'administrator',
+                            actor_role: 'ADMINISTRATOR',
+                            action: 'APPROVE_CLOSE',
+                            rationale: 'Issue verified as resolved and approved for closure by Authorised Administrator.',
+                            override_dispute_warning: false,
+                          });
+                          setDetail(res);
+                          notify({
+                            type: 'success',
+                            title: 'Issue Resolved',
+                            message: 'Case approved and closed. Citizen dashboard updated automatically.',
+                          });
+                        });
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#22C98B]/50 bg-[#22C98B]/15 px-4 py-2.5 text-xs font-semibold text-[#52DBA7] transition hover:bg-[#22C98B]/25 disabled:opacity-45"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Issue Resolved
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     disabled={busy}
@@ -683,7 +741,7 @@ export function ComplaintDetailsPage() {
         open={evidenceOpen}
         onClose={() => setEvidenceOpen(false)}
         title="Submit Completion Evidence"
-        subtitle="Moves case to PENDING_VERIFICATION. Never closes directly — official_lock remains TRUE."
+        subtitle="Moves case to Pending Verification. Never closes directly — Official Approval lock stays active."
         footer={
           <>
             <button type="button" onClick={() => setEvidenceOpen(false)} className="rounded-xl border border-white/15 px-4 py-2 text-xs text-[#C6D3EA]">Cancel</button>
@@ -708,7 +766,7 @@ export function ComplaintDetailsPage() {
                   setEvidenceOpen(false);
                   setEvidenceNote('');
                   setEvidenceFile(null);
-                  notify({ type: 'success', title: 'Evidence Submitted for Verification', message: 'official_lock remains active.' });
+                  notify({ type: 'success', title: 'Evidence Submitted for Verification', message: 'Official review lock remains active.' });
                 })
               }
               className="btn-gradient-primary rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
@@ -873,13 +931,14 @@ export function ComplaintDetailsPage() {
                 onChange={(e) => setAdminAction(e.target.value as AdminAction)}
                 className="w-full rounded-xl border border-white/15 bg-[#080F1F] px-3 py-2 text-xs text-[#F4F7FC]"
               >
-                <option value="APPROVE_CLOSE">APPROVE_CLOSE (Unlocks & Closes)</option>
-                <option value="SPLIT_NEW_CASE">SPLIT_NEW_CASE (Preserve Parent & Split Scope)</option>
-                <option value="MARK_PARTIAL">MARK_PARTIAL</option>
-                <option value="REQUEST_MORE_EVIDENCE">REQUEST_MORE_EVIDENCE</option>
-                <option value="REOPEN">REOPEN</option>
-                <option value="REASSIGN_DEPT">REASSIGN_DEPT</option>
-                <option value="DISMISS_DISPUTE">DISMISS_DISPUTE</option>
+                <option value="ACCEPT_REQUEST">Accept Request (Move to In Progress)</option>
+                <option value="APPROVE_CLOSE">Approve &amp; Close (Mark Issue Resolved)</option>
+                <option value="SPLIT_NEW_CASE">Split into New Case (Preserve Original)</option>
+                <option value="MARK_PARTIAL">Mark Partially Resolved</option>
+                <option value="REQUEST_MORE_EVIDENCE">Request More Evidence</option>
+                <option value="REOPEN">Reopen Case</option>
+                <option value="REASSIGN_DEPT">Reassign Department</option>
+                <option value="DISMISS_DISPUTE">Dismiss Dispute</option>
               </select>
             </div>
             {adminAction === 'REASSIGN_DEPT' && (
@@ -935,7 +994,7 @@ export function ComplaintDetailsPage() {
                 className="mt-0.5 accent-[#FF5B6E]"
               />
               <span>
-                <strong>Dispute Override Required:</strong> {openDisputes.length} open dispute(s) exist on this case. Check to explicitly set <code>override_dispute_warning = true</code>.
+                <strong>Dispute Override Required:</strong> {openDisputes.length} open dispute(s) exist on this case. Check to confirm overriding the open dispute warning.
               </span>
             </label>
           )}

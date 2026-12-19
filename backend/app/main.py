@@ -1713,7 +1713,12 @@ def admin_decision(
     prev = g.status
     actor_label = user.username
 
-    if payload.action == "APPROVE_CLOSE":
+    if payload.action == "ACCEPT_REQUEST":
+        g.dept_ack_status = "ACCEPTED"
+        g.status = "IN_PROGRESS"
+        g.official_lock = True
+        g.needs_admin_review = False
+    elif payload.action == "APPROVE_CLOSE":
         g.status = "CLOSED"
         g.official_lock = False
         g.needs_admin_review = False
@@ -1835,12 +1840,19 @@ def admin_decision(
             created_at=now,
         )
     )
+    notif_title = (
+        "Request Accepted"
+        if payload.action == "ACCEPT_REQUEST"
+        else "Issue Resolved & Approved"
+        if payload.action == "APPROVE_CLOSE"
+        else f"Official Decision: {payload.action.replace('_', ' ')}"
+    )
     push_notification(
         db,
         "CITIZEN",
-        f"Official Decision: {payload.action.replace('_', ' ')}",
+        notif_title,
         payload.rationale.strip(),
-        "success" if g.status == "CLOSED" else "info",
+        "success" if payload.action in ("ACCEPT_REQUEST", "APPROVE_CLOSE") else "info",
         g.id,
         g.citizen_id,
     )

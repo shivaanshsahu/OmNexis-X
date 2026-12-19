@@ -6,12 +6,12 @@ import { useTheme } from '../context/ThemeContext';
 import { CORE_AGENTS } from '../utils/status';
 
 const SYMBOLIC_GUARDS = [
-  { name: 'geo_check', desc: 'Haversine distance + road-centerline signed-offset & landmark check. ALWAYS overrides semantic similarity.' },
-  { name: 'department_router', desc: 'Deterministic ownership matrix mapping category & asset hints to municipal departments.' },
-  { name: 'duplicate_guard', desc: 'Anti-blind-merge gate combining geo_check, time window, embeddings/rerank, and visual evidence.' },
-  { name: 'state_machine', desc: 'Strict allowed lifecycle transition validator guarding every status mutation.' },
-  { name: 'official_lock', desc: 'Hard authorisation lock blocking auto-closure until explicit Administrator sign-off.' },
-  { name: 'audit_logger', desc: 'Append-only ledger recording human and guard decisions in audit_logs.' },
+  { name: 'Location Boundary Check', desc: 'Measures exact distance and checks road-side / landmark separation. Always overrides text similarity.' },
+  { name: 'Department Routing Matrix', desc: 'Consistent rule table mapping complaint categories and asset clues to the responsible municipal department.' },
+  { name: 'Duplicate Prevention Gate', desc: 'Prevents accidental blind merges by combining distance checks, time windows, search matching, and photos.' },
+  { name: 'Workflow Transition Guard', desc: 'Validates every status change so complaints move only through approved lifecycle stages.' },
+  { name: 'Official Closure Lock', desc: 'Blocks automatic closure until an authorised municipal administrator gives explicit approval.' },
+  { name: 'Append-Only Audit Ledger', desc: 'Permanently records every official action, decision rationale, and system safeguard event.' },
 ];
 
 export function ArchitecturePage() {
@@ -41,8 +41,8 @@ export function ArchitecturePage() {
             CIVIX AI Orchestrator & Routing Matrix
           </h1>
           <p className={`mt-2 max-w-2xl text-sm ${inkSecondary}`}>
-            Model identifiers are read dynamically from backend <code>GET /api/health</code>. Nothing
-            is hardcoded or presented as live runtime state while offline.
+            Active AI model details are fetched directly from the live backend health service. Nothing
+            is hardcoded or shown as active while offline.
           </p>
         </div>
         <ConnectionStatusBadge online={backendOnline} />
@@ -172,8 +172,7 @@ export function ArchitecturePage() {
             <li>Global fallback default key</li>
           </ol>
           <p className={`mt-3 text-[11px] ${inkMuted}`}>
-            Frontend never reads, stores, or logs API secrets. Traces expose only masked{' '}
-            <code>key_alias</code>.
+            The frontend never reads, stores, or logs API secrets. Activity logs show only a masked key label.
           </p>
         </div>
 

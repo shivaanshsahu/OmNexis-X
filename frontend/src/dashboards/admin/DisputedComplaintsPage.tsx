@@ -21,7 +21,7 @@ export function DisputedComplaintsPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-[#F4F7FC]">Disputed Complaints</h1>
           <p className="mt-1 text-xs text-[#94A6C8]">
-            Immutable dispute ledger preserving prior conclusions, geo_check mismatches, and official resolution notes.
+            Permanent dispute history preserving prior conclusions, road-side location mismatches, and official resolution notes.
           </p>
         </div>
       </div>

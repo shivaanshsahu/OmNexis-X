@@ -46,7 +46,7 @@ export function ComplaintRoutingPage() {
       <div>
         <h1 className="font-display text-2xl font-bold text-[#F4F7FC]">Complaint Routing & Ownership Matrix</h1>
         <p className="mt-1 text-xs text-[#94A6C8]">
-          Deterministic <code>department_router</code> mappings paired with live confidence scores and official reassignment controls.
+          Rule-based department routing paired with live confidence scores and official reassignment controls.
         </p>
       </div>
 
@@ -113,7 +113,7 @@ export function ComplaintRoutingPage() {
         open={Boolean(reassignId)}
         onClose={() => setReassignId(null)}
         title={`Reassign ${reassignId ?? ''}`}
-        subtitle="Recorded as REASSIGN_DEPT official decision in audit_logs."
+        subtitle="Recorded permanently in the official audit ledger."
         footer={
           <>
             <button type="button" onClick={() => setReassignId(null)} className="rounded-xl border border-white/15 px-4 py-2 text-xs text-[#C6D3EA]">Cancel</button>

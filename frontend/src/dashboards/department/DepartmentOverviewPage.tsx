@@ -85,13 +85,13 @@ export function DepartmentOverviewPage() {
             </div>
             <ul className="space-y-2.5 text-xs leading-relaxed text-[#C6D3EA]">
               <li className="rounded-xl bg-[#080F1F]/65 p-3">
-                <strong className="text-[#00D5FF]">Accept / Start Work:</strong> Moves case to IN_PROGRESS and records acknowledgement timestamp.
+                <strong className="text-[#00D5FF]">Accept / Start Work:</strong> Moves case to In Progress and records acknowledgement timestamp.
               </li>
               <li className="rounded-xl bg-[#080F1F]/65 p-3">
-                <strong className="text-[#FF8C9A]">Reject with Reason:</strong> Mandatory rationale triggers Escalation Agent directly to Administrator Review.
+                <strong className="text-[#FF8C9A]">Reject with Reason:</strong> Mandatory rationale triggers escalation directly to Administrator Review.
               </li>
               <li className="rounded-xl bg-[#080F1F]/65 p-3">
-                <strong className="text-[#FFB547]">Completion Evidence:</strong> Transitions to PENDING_VERIFICATION only — never auto-CLOSED.
+                <strong className="text-[#FFB547]">Completion Evidence:</strong> Transitions to Pending Verification only — never automatically closed.
               </li>
             </ul>
           </div>

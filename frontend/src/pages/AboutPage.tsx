@@ -42,14 +42,14 @@ export function AboutPage() {
           {
             icon: Compass,
             color: isDark ? '#16D6B0' : '#0F766E',
-            title: 'Hybrid Neuro-Symbolic Architecture',
-            desc: 'Language, retrieval, vision, and decision models operate alongside deterministic Python guards (Haversine geo_check, department_router, duplicate_guard, state_machine, official_lock, audit_logger).',
+            title: 'Hybrid AI & Rule-Based Safeguards',
+            desc: 'Language, search, vision, and decision models work alongside strict safety rules: location boundary checks, department routing, duplicate prevention, workflow validation, official closure locks, and permanent audit logging.',
           },
           {
             icon: Eye,
             color: isDark ? '#00D5FF' : '#0284C7',
-            title: 'Operational Traceability & Strict Live Data',
-            desc: 'Every runtime run emits ordered PLAN -> TOOL_CALL -> TOOL_RESULT -> UNCERTAINTY/DECISION traces with latency, masked key_alias, and fallback flags. Offline consoles fail closed with zero synthetic fallback records.',
+            title: 'Full Traceability & Strict Live Data',
+            desc: 'Every automated review records ordered steps (Plan, Tool Checks, Findings, and Final Recommendation) with response timing and masked key references. When offline, consoles clearly show disconnected status with zero fake records.',
           },
           {
             icon: Scale,
@@ -83,9 +83,9 @@ export function AboutPage() {
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {[
             'Verify before acting: Check coordinates, road-side relation, evidence media, and history before routing or merging.',
-            'Revise conclusions when new evidence arrives: Increment revision_count without erasing prior records.',
-            'Explicitly state remaining uncertainty: Surface GPS drift, missing angles, occlusion, and retrieval fallbacks.',
-            'Never over-block safe actions: Proceed with intake and routing even when minor optional fields like gate_label are absent.',
+            'Revise conclusions when new evidence arrives: Record every update safely without erasing prior records.',
+            'Explicitly state remaining uncertainty: Surface GPS drift, missing angles, occlusion, and lookup fallbacks.',
+            'Never over-block safe actions: Proceed with intake and routing even when minor optional details like gate landmarks are omitted.',
           ].map((rule) => (
             <div
               key={rule}

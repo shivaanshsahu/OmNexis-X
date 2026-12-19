@@ -122,6 +122,12 @@ class Settings:
 
     def __init__(self) -> None:
         self._pool_cursor = 0
+        is_vercel = os.getenv("VERCEL", "").strip() == "1"
+        if is_vercel:
+            if not os.getenv("DATABASE_URL"):
+                self.DATABASE_URL = "sqlite:////tmp/civicresolve.db"
+            if not os.getenv("UPLOADS_DIR"):
+                self.UPLOADS_DIR = Path("/tmp/civicresolve_uploads")
         # Resolve relative sqlite path against backend dir for consistency
         if self.DATABASE_URL.startswith("sqlite:///./"):
             rel = self.DATABASE_URL.replace("sqlite:///./", "")

@@ -44,7 +44,7 @@ export function UploadEvidencePage() {
       notify({
         type: 'success',
         title: 'Submitted for Verification',
-        message: 'Case moved to PENDING_VERIFICATION. official_lock remains TRUE.',
+        message: 'Case moved to Pending Verification. Official review lock remains active.',
       });
       navigate(`/department/complaints/${selectedId}`);
     } catch (err) {
@@ -67,7 +67,7 @@ export function UploadEvidencePage() {
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#FFB547]" />
         <p>
           <strong>Mandatory Red Line:</strong> Uploading completion evidence moves the grievance to{' '}
-          <code>PENDING_VERIFICATION</code> — never directly to <code>CLOSED</code>. Authorised Official
+          <strong>Pending Verification</strong> — never directly to <strong>Closed</strong>. Authorised Official
           sign-off is always required.
         </p>
       </div>

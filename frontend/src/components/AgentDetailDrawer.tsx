@@ -112,8 +112,8 @@ export function AgentDetailDrawer({
                   </div>
                 ) : (
                   <p className="mt-2 text-xs leading-relaxed text-[#FFE0A6]">
-                    Model IDs are read dynamically from <code>GET /api/health</code> — never assumed.
-                    Connect the FastAPI backend to display live configured runtime models.
+                    Model details are read dynamically from the live backend health check — never assumed.
+                    Connect the backend server to display active runtime models.
                   </p>
                 )}
                 <p className="mt-2.5 flex items-start gap-1.5 text-[11px] text-[#A8B8D8]">

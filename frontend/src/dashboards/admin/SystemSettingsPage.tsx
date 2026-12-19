@@ -100,8 +100,7 @@ export function SystemSettingsPage() {
           </div>
         ) : (
           <p className="rounded-2xl border border-[#FF5B6E]/30 bg-[#FF5B6E]/10 p-4 text-xs text-[#FFB7C0]">
-            Backend did not respond ({lastError ?? 'no response'}). Start the FastAPI server at{' '}
-            <code>{API_BASE_URL}</code> to load real database & NVIDIA NIM configuration.
+            Backend did not respond ({lastError ?? 'no response'}). Ensure the server is running and reachable to load live database and AI configuration.
           </p>
         )}
       </div>

@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, Lock, Search, ArrowRight } from 'lucide-react';
+import { CheckCircle2, Download, Loader2, Lock, Search, ArrowRight } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useDataSource } from '../../context/DataSourceContext';
+import { useToast } from '../../context/ToastContext';
 import { useGrievances } from '../../hooks/useGrievances';
-import type { Department, GrievanceStatus } from '../../types/contract';
+import { submitAdminDecision } from '../../services/civicService';
+import type { Department, Grievance, GrievanceStatus } from '../../types/contract';
 import { DEPARTMENTS, DEPARTMENT_MAP } from '../../utils/status';
 import { exportGrievancesCsv } from '../../utils/analytics';
 import { downloadTextFile, formatConfidence, formatDate } from '../../utils/format';
@@ -10,13 +14,18 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
+import { RefreshButton } from '../../components/RefreshButton';
 
 export function AllComplaintsPage() {
+  const { session } = useAuth();
+  const { bumpDataVersion } = useDataSource();
+  const { notify } = useToast();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') ?? '');
   const [status, setStatus] = useState<GrievanceStatus | ''>('');
   const [department, setDepartment] = useState<Department | ''>('');
   const [onlyReview, setOnlyReview] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const { grievances, loading, error, reload } = useGrievances({
     status,
@@ -32,23 +41,63 @@ export function AllComplaintsPage() {
     );
   };
 
+  const handleQuickAction = async (g: Grievance, action: 'ACCEPT_REQUEST' | 'APPROVE_CLOSE') => {
+    setBusyId(`${g.id}:${action}`);
+    try {
+      await submitAdminDecision(g.id, {
+        actor_id: session?.userId ?? 'administrator',
+        actor_role: 'ADMINISTRATOR',
+        action,
+        rationale:
+          action === 'ACCEPT_REQUEST'
+            ? 'Complaint request accepted by Authorised Administrator and moved to active work.'
+            : 'Issue verified as resolved and approved for closure by Authorised Administrator.',
+        override_dispute_warning: false,
+      });
+      bumpDataVersion();
+      notify({
+        type: 'success',
+        title: action === 'ACCEPT_REQUEST' ? 'Request Accepted' : 'Issue Resolved',
+        message:
+          action === 'ACCEPT_REQUEST'
+            ? `Case ${g.id} accepted and moved to In Progress.`
+            : `Case ${g.id} resolved and closed. Citizen updated.`,
+      });
+      await reload();
+    } catch (err) {
+      notify({
+        type: 'error',
+        title: 'Action Needs Review',
+        message:
+          err instanceof Error
+            ? `${err.message} Open Manage to review disputes or details.`
+            : 'Unable to complete action.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#F4F7FC]">All Complaints</h1>
           <p className="mt-1 text-xs text-[#94A6C8]">
-            System-wide grievance register with Official Lock status, dispute flags, and CSV export.
+            System-wide grievance register with quick Request Accept, Issue Resolved, and Official Lock controls.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleExport}
-          disabled={grievances.length === 0}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#080F1F]/70 px-4 py-2 text-xs font-medium text-[#C6D3EA] hover:border-[#00D5FF]/40 hover:text-white disabled:opacity-45"
-        >
-          <Download className="h-3.5 w-3.5" /> Export CSV
-        </button>
+        <div className="flex items-center gap-2">
+          <RefreshButton onRefresh={() => reload()} label="Refresh" />
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={grievances.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#080F1F]/70 px-4 py-2 text-xs font-medium text-[#C6D3EA] hover:border-[#00D5FF]/40 hover:text-white disabled:opacity-45"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+        </div>
       </div>
 
       <div className="glass-panel flex flex-wrap items-center gap-3 rounded-2xl p-4">
@@ -73,7 +122,7 @@ export function AllComplaintsPage() {
       </div>
 
       {loading ? (
-        <LoadingState variant="table" rows={7} />
+        <LoadingState variant="table" rows={7} label="Refreshing complaints register..." />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void reload()} />
       ) : (
@@ -90,42 +139,74 @@ export function AllComplaintsPage() {
                   <th className="hidden px-3 py-3 lg:table-cell">Lock</th>
                   <th className="hidden px-3 py-3 2xl:table-cell">Conf.</th>
                   <th className="hidden px-3 py-3 lg:table-cell">Updated</th>
-                  <th className="px-3 py-3 text-right">Action</th>
+                  <th className="px-3 py-3 text-right">Quick Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {grievances.map((g) => (
-                  <tr key={g.id} className="hover:bg-white/4">
-                    <td className="px-3 py-3 font-mono text-[11px] font-semibold text-[#00D5FF] whitespace-nowrap">{g.id}</td>
-                    <td className="max-w-[210px] px-3 py-3">
-                      <Link to={`/admin/complaints/${g.id}`} className="font-medium text-[#F4F7FC] hover:text-[#00D5FF] line-clamp-1">
-                        {g.title}
-                      </Link>
-                      <p className="mt-0.5 truncate text-[10px] text-[#94A6C8] xl:hidden">
-                        {DEPARTMENT_MAP[g.department]?.shortName ?? g.department}
-                      </p>
-                    </td>
-                    <td className="hidden px-3 py-3 text-[#C6D3EA] whitespace-nowrap xl:table-cell">{DEPARTMENT_MAP[g.department]?.shortName ?? g.department}</td>
-                    <td className="px-3 py-3"><PriorityBadge priority={g.priority} /></td>
-                    <td className="px-3 py-3"><StatusBadge status={g.status} /></td>
-                    <td className="hidden px-3 py-3 lg:table-cell">
-                      {g.official_lock ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-[#FFB547]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#FFC973]">
-                          <Lock className="h-2.5 w-2.5" /> LOCK
-                        </span>
-                      ) : (
-                        <span className="font-mono text-[10px] text-[#22C98B]">Open</span>
-                      )}
-                    </td>
-                    <td className="hidden px-3 py-3 font-mono text-[#C6D3EA] 2xl:table-cell">{formatConfidence(g.confidence_score)}</td>
-                    <td className="hidden px-3 py-3 font-mono text-[11px] text-[#94A6C8] whitespace-nowrap lg:table-cell">{formatDate(g.updated_at)}</td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap">
-                      <Link to={`/admin/complaints/${g.id}`} className="inline-flex items-center gap-1 rounded-lg bg-[#3478F6]/20 px-2.5 py-1.5 text-[11px] font-semibold text-[#72A7FF] hover:bg-[#3478F6]/35 hover:text-white">
-                        Manage <ArrowRight className="h-3 w-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {grievances.map((g) => {
+                  const canAccept =
+                    g.status !== 'CLOSED' &&
+                    (g.dept_ack_status !== 'ACCEPTED' || g.status === 'OPEN' || g.status === 'ASSIGNED');
+                  const canResolve = g.status !== 'CLOSED';
+                  const accepting = busyId === `${g.id}:ACCEPT_REQUEST`;
+                  const resolving = busyId === `${g.id}:APPROVE_CLOSE`;
+                  return (
+                    <tr key={g.id} className="hover:bg-white/4">
+                      <td className="px-3 py-3 font-mono text-[11px] font-semibold text-[#00D5FF] whitespace-nowrap">{g.id}</td>
+                      <td className="max-w-[210px] px-3 py-3">
+                        <Link to={`/admin/complaints/${g.id}`} className="font-medium text-[#F4F7FC] hover:text-[#00D5FF] line-clamp-1">
+                          {g.title}
+                        </Link>
+                        <p className="mt-0.5 truncate text-[10px] text-[#94A6C8] xl:hidden">
+                          {DEPARTMENT_MAP[g.department]?.shortName ?? g.department}
+                        </p>
+                      </td>
+                      <td className="hidden px-3 py-3 text-[#C6D3EA] whitespace-nowrap xl:table-cell">{DEPARTMENT_MAP[g.department]?.shortName ?? g.department}</td>
+                      <td className="px-3 py-3"><PriorityBadge priority={g.priority} /></td>
+                      <td className="px-3 py-3"><StatusBadge status={g.status} /></td>
+                      <td className="hidden px-3 py-3 lg:table-cell">
+                        {g.official_lock ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-[#FFB547]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#FFC973]">
+                            <Lock className="h-2.5 w-2.5" /> LOCK
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[10px] text-[#22C98B]">Open</span>
+                        )}
+                      </td>
+                      <td className="hidden px-3 py-3 font-mono text-[#C6D3EA] 2xl:table-cell">{formatConfidence(g.confidence_score)}</td>
+                      <td className="hidden px-3 py-3 font-mono text-[11px] text-[#94A6C8] whitespace-nowrap lg:table-cell">{formatDate(g.updated_at)}</td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {canAccept && (
+                            <button
+                              type="button"
+                              disabled={busyId !== null}
+                              onClick={() => void handleQuickAction(g, 'ACCEPT_REQUEST')}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#38BDF8]/40 bg-[#38BDF8]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#7BE9FF] hover:bg-[#38BDF8]/25 disabled:opacity-45"
+                            >
+                              {accepting ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                              Accept
+                            </button>
+                          )}
+                          {canResolve && (
+                            <button
+                              type="button"
+                              disabled={busyId !== null}
+                              onClick={() => void handleQuickAction(g, 'APPROVE_CLOSE')}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#22C98B]/40 bg-[#22C98B]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#52DBA7] hover:bg-[#22C98B]/25 disabled:opacity-45"
+                            >
+                              {resolving ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                              Resolve
+                            </button>
+                          )}
+                          <Link to={`/admin/complaints/${g.id}`} className="inline-flex items-center gap-1 rounded-lg bg-[#3478F6]/20 px-2.5 py-1.5 text-[11px] font-semibold text-[#72A7FF] hover:bg-[#3478F6]/35 hover:text-white">
+                            Manage <ArrowRight className="h-3 w-3" />
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

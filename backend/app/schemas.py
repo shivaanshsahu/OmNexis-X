@@ -172,7 +172,7 @@ class AdminDecisionRequest(BaseModel):
     actor_role: str = Field(..., min_length=1)
     action: str = Field(
         ...,
-        pattern="^(APPROVE_CLOSE|REQUEST_MORE_EVIDENCE|MARK_PARTIAL|REOPEN|SPLIT_NEW_CASE|REASSIGN_DEPT|DISMISS_DISPUTE)$",
+        pattern="^(ACCEPT_REQUEST|APPROVE_CLOSE|REQUEST_MORE_EVIDENCE|MARK_PARTIAL|REOPEN|SPLIT_NEW_CASE|REASSIGN_DEPT|DISMISS_DISPUTE)$",
     )
     rationale: str = Field(..., min_length=3, max_length=2000)
     target_department: Optional[str] = None
