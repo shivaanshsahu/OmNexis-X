@@ -1,22 +1,31 @@
-# CivicResolve (GOV-01) — API, Data & Trace Contract
+# CivicResolve (GOV-01) — API, SQLAlchemy & Trace Contract
 
-Single source of truth between `/backend` (FastAPI + SQLite) and `/frontend` (React/Vite or Next.js + Leaflet). Update this document before changing schemas or endpoints.
+Single source of truth between `/backend` (FastAPI + SQLAlchemy 2.0) and `/frontend` (3 role dashboards + Leaflet). Paired with [`MODEL_ROUTING.md`](./MODEL_ROUTING.md). Update this document before changing schemas, routes, or env vars.
 
 ## 1. Conventions & Environment
 
-- **Base URL:** `http://localhost:8000/api` (frontend env: `VITE_API_BASE_URL` or `NEXT_PUBLIC_API_BASE_URL`).
-- **Database:** Local SQLite file (`DATABASE_URL` or `SQLITE_PATH`, default `backend/data/civicresolve.db`). Startup must execute:
-  - `PRAGMA foreign_keys = ON;`
-  - `PRAGMA journal_mode = WAL;`
-- **Uploads:** Local directory (`UPLOADS_DIR`, default `backend/data/uploads/`). Filenames stored as UUIDs; served safely via `/api/evidence/{evidence_id}/file`.
-- **AI Config:** `GEMINI_API_KEY` (required for live calls; never returned by any endpoint), `GEMINI_MODEL=gemini-3.8-flash`. Retry policy: automatic jittered exponential backoff on HTTP `429` (up to 4 retries).
-- **IDs & Timestamps:** UUIDv4 strings (`TEXT`), ISO-8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`).
+- **Base URL:** `http://localhost:8000/api` (`VITE_API_BASE_URL` or `NEXT_PUBLIC_API_BASE_URL`).
+- **Database:** SQLAlchemy 2.0 ORM via `DATABASE_URL` (default: `sqlite:///./civicresolve.db`; PostgreSQL-ready via `postgresql+psycopg://...`).
+  - When dialect is SQLite, attach a connect listener enabling `PRAGMA foreign_keys = ON;` and `PRAGMA journal_mode = WAL;`.
+  - Use portable column types (`String`, `Text`, `Float`, `Integer`, `Boolean`, `JSON`) — avoid SQLite-only syntax.
+- **Uploads:** `UPLOADS_DIR` (default `./data/uploads`). Filenames stored as UUIDs; served safely via `GET /api/evidence/{evidence_id}/file`.
+- **Standardized AI Env Vars (exact names; see `.env.example` & `MODEL_ROUTING.md`):**
+  1. `NVIDIA_API_KEY_INTAKE` — Intake, Coordination & Escalation (`nvidia/nemotron-3.5-lightning-30b-a3b`)
+  2. `NVIDIA_API_KEY_RETRIEVAL` — Investigation Embeddings & Rerank (`nvidia/nemotron-3.5-embed-1b`, `nvidia/nemotron-3.5-rerank-1b`)
+  3. `NVIDIA_API_KEY_ROUTING` — Routing & Confidence Gate (`nvidia/nemotron-3.5-decision-8b`)
+  4. `NVIDIA_API_KEY_VISION` — Verification Photo Comparison (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`)
+  5. `NVIDIA_API_KEYS_POOL` — Comma-separated backup keys (`nvapi-key1,nvapi-key2`) for HTTP `429`/timeout rotation
+  6. `NVIDIA_API_KEY` — Global fallback default NVIDIA NIM key
+  7. `NVIDIA_API_KEY_SAFETY` — Optional Round 3 guardrail (`nvidia/nemoguard-jailbreak-detect`)
+  8. `OLOSTEP_API_KEY` — Optional Olostep bonus-track key
+  - **Key Resolution Order:** Role-specific key → `NVIDIA_API_KEYS_POOL` (round-robin / rotate on `429` or timeout) → `NVIDIA_API_KEY`.
+- **IDs & Timestamps:** UUIDv4 strings (`String(36)`), ISO-8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`).
 - **Standard Error Envelope:**
   ```json
   {
     "error": {
       "code": "OFFICIAL_LOCK_ACTIVE",
-      "message": "Disputed cases cannot be closed without explicit official sign-off.",
+      "message": "No case can close without explicit Authorised Official Approval.",
       "details": {}
     }
   }
@@ -26,233 +35,154 @@ Single source of truth between `/backend` (FastAPI + SQLite) and `/frontend` (Re
 
 ## 2. Enumerations
 
-- `GrievanceStatus`: `OPEN` | `ASSIGNED` | `IN_PROGRESS` | `PENDING_VERIFICATION` | `PARTIALLY_RESOLVED` | `DISPUTED` | `VERIFIED_RESOLVED` | `CLOSED`
+- `GrievanceStatus`: `OPEN` | `ASSIGNED` | `IN_PROGRESS` | `PENDING_VERIFICATION` | `PARTIALLY_RESOLVED` | `DISPUTED` | `ESCALATED` | `VERIFIED_RESOLVED` | `CLOSED`
+- `DeptAckStatus`: `PENDING_ACK` | `ACCEPTED` | `REJECTED`
 - `Department`: `stormwater_drainage` | `roads_pwd` | `sanitation` | `water_supply` | `street_lighting` | `school_zone_safety` | `general_civic`
+- `ActorRole`: `CITIZEN` | `DEPARTMENT_OFFICIAL` | `ADMINISTRATOR` | `SYSTEM_GUARD`
 - `SideOfRoad`: `SIDE_A` | `SIDE_B` | `NORTH` | `SOUTH` | `EAST` | `WEST` | `UNCERTAIN`
 - `GeoRelation`: `SAME_SPOT` | `SAME_SIDE` | `OPPOSITE_SIDE` | `DISTANT` | `UNCERTAIN`
-- `EvidenceRole`: `RESIDENT_INITIAL` | `DEPT_COMPLETION` | `RESIDENT_DISPUTE` | `OFFICIAL_INSPECTION`
-- `DisputeType`: `OPPOSITE_SIDE_UNRESOLVED` | `PARTIAL_RESOLUTION` | `EVIDENCE_CONTRADICTION` | `WRONG_DEPARTMENT` | `DUPLICATE_REJECTED` | `MANUAL_ESCALATION`
-- `DisputeStatus`: `OPEN` | `UNDER_OFFICIAL_REVIEW` | `UPHELD_REOPENED` | `UPHELD_SPLIT_SCOPE` | `DISMISSED_BY_OFFICIAL`
-- `OfficialAction`: `APPROVE_CLOSE` | `MARK_PARTIAL` | `REOPEN` | `SPLIT_NEW_CASE` | `REASSIGN_DEPT` | `DISMISS_DISPUTE`
+- `EvidenceRole`: `RESIDENT_INITIAL` | `DEPT_PROGRESS` | `DEPT_COMPLETION` | `RESIDENT_DISPUTE` | `OFFICIAL_INSPECTION`
+- `DisputeType`: `OPPOSITE_SIDE_UNRESOLVED` | `PARTIAL_RESOLUTION` | `EVIDENCE_CONTRADICTION` | `DEPT_REJECTION` | `WRONG_DEPARTMENT` | `DUPLICATE_REJECTED` | `MANUAL_ESCALATION`
+- `DisputeStatus`: `OPEN` | `UNDER_ADMIN_REVIEW` | `UPHELD_REOPENED` | `UPHELD_SPLIT_SCOPE` | `DISMISSED_BY_OFFICIAL`
+- `AdminAction`: `APPROVE_CLOSE` | `REQUEST_MORE_EVIDENCE` | `MARK_PARTIAL` | `REOPEN` | `SPLIT_NEW_CASE` | `REASSIGN_DEPT` | `DISMISS_DISPUTE`
+- `AgentName`: `intake` | `investigation` | `routing` | `coordination` | `verification` | `escalation` | `safety` | `symbolic_guard` | `human:official`
+- `EndpointType`: `chat_completions` | `embeddings` | `reranking` | `systemone` | `vision_chat` | `safety_guard` | `local_python` | `local_cosine_fallback`
 - `TracePhase`: `PLAN` | `TOOL_CALL` | `TOOL_RESULT` | `UNCERTAINTY` | `DECISION`
 
 ---
 
-## 3. Deterministic State Transition Matrix
-
-Enforced by Python `state_machine` and `official_lock`.
+## 3. Deterministic State Transition Matrix (Hard Python Red Line)
 
 | From Status | Allowed Actor | To Status | Rule |
 |---|---|---|---|
-| `OPEN` | `agent` | `ASSIGNED` | Deterministic `department_router` assigns primary dept |
-| `ASSIGNED` | `dept` / `human:official` | `IN_PROGRESS` | Work acknowledged |
-| `ASSIGNED` / `IN_PROGRESS` | `agent` (on `DEPT_COMPLETION`) | `PENDING_VERIFICATION` | Never auto-`CLOSED`; `official_lock` remains `1` |
-| `PENDING_VERIFICATION` | `agent` (on `RESIDENT_DISPUTE` / contradiction) | `DISPUTED` or `PARTIALLY_RESOLVED` | Opens immutable `disputes` row; `official_lock = 1` |
-| `PENDING_VERIFICATION` | `agent` (no contradiction, no open dispute) | `PENDING_VERIFICATION` | Still requires `human:official` sign-off to close |
-| `DISPUTED` / `PARTIALLY_RESOLVED` | `human:official` | `IN_PROGRESS` / `PARTIALLY_RESOLVED` / `VERIFIED_RESOLVED` / `CLOSED` | Requires `official_id`, `official_role`, `rationale`; `CLOSED` on open dispute requires `override_dispute_warning: true` |
-| `PENDING_VERIFICATION` / `VERIFIED_RESOLVED` | `human:official` | `CLOSED` | Explicit `APPROVE_CLOSE` with `rationale` unlocks and closes |
-| `CLOSED` | `human:official` | `OPEN` / `IN_PROGRESS` | Explicit `REOPEN` only |
+| `OPEN` | `intake` / `routing` | `ASSIGNED` | `department_router` + Decision 8B assigns dept |
+| `ASSIGNED` | `DEPARTMENT_OFFICIAL` (`accept`) | `IN_PROGRESS` | `dept_ack_status = ACCEPTED` |
+| `ASSIGNED` / `IN_PROGRESS` | `DEPARTMENT_OFFICIAL` (`reject`) | `ESCALATED` | Reason required; triggers Escalation Agent → `needs_admin_review = true` |
+| `ASSIGNED` / `IN_PROGRESS` | `DEPARTMENT_OFFICIAL` (`completion-evidence`) | `PENDING_VERIFICATION` | Triggers Verification Agent; **never auto-`CLOSED`**; `official_lock = true` |
+| `PENDING_VERIFICATION` | `CITIZEN` (`confirm`) | `PENDING_VERIFICATION` | Records citizen confirmation & confidence; **`official_lock` stays `true`** |
+| `PENDING_VERIFICATION` / `IN_PROGRESS` / `ASSIGNED` | `CITIZEN` (`dispute`) | `DISPUTED` / `PARTIALLY_RESOLVED` | Runs Investigation + Verification + Escalation; opens immutable `disputes` row |
+| `PENDING_VERIFICATION` / `DISPUTED` / `PARTIALLY_RESOLVED` / `ESCALATED` | `ADMINISTRATOR` (`decision`) | `IN_PROGRESS` / `PARTIALLY_RESOLVED` / `PENDING_VERIFICATION` / `VERIFIED_RESOLVED` / `CLOSED` | Explicit `actor_id`, `actor_role="ADMINISTRATOR"`, `rationale`; `APPROVE_CLOSE` on open dispute requires `override_dispute_warning: true` |
+| `CLOSED` | `ADMINISTRATOR` (`REOPEN`) | `IN_PROGRESS` / `OPEN` | Explicit rationale recorded in `audit_logs` |
 
-> **Hard Red Line:** `agent` may **never** transition any grievance to `CLOSED`, nor override a `human:official` decision, nor delete/mutate prior `disputes` conclusions.
-
----
-
-## 4. SQLite Schema (4 Tables)
-
-```sql
-CREATE TABLE IF NOT EXISTS grievances (
-    id                      TEXT PRIMARY KEY,
-    title                   TEXT NOT NULL,
-    description             TEXT NOT NULL,
-    category                TEXT NOT NULL,
-    status                  TEXT NOT NULL DEFAULT 'OPEN',
-    department              TEXT NOT NULL DEFAULT 'general_civic',
-    routing_matrix_key      TEXT,
-    latitude                REAL NOT NULL,
-    longitude               REAL NOT NULL,
-    gps_accuracy_m          REAL,
-    road_segment_id         TEXT,
-    side_of_road            TEXT NOT NULL DEFAULT 'UNCERTAIN',
-    gate_label              TEXT,
-    parent_grievance_id     TEXT REFERENCES grievances(id),
-    official_lock           INTEGER NOT NULL DEFAULT 1,
-    revision_count          INTEGER NOT NULL DEFAULT 0,
-    confidence_score        REAL,
-    current_conclusion      TEXT,
-    uncertainty_note        TEXT,
-    official_decision_by    TEXT,
-    official_decision_role  TEXT,
-    official_decision_at    TEXT,
-    official_decision_note  TEXT,
-    created_at              TEXT NOT NULL,
-    updated_at              TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_grievances_status ON grievances(status);
-CREATE INDEX IF NOT EXISTS idx_grievances_department ON grievances(department);
-CREATE INDEX IF NOT EXISTS idx_grievances_road_segment ON grievances(road_segment_id);
-
-CREATE TABLE IF NOT EXISTS evidence_uploads (
-    id                TEXT PRIMARY KEY,
-    grievance_id      TEXT NOT NULL REFERENCES grievances(id) ON DELETE CASCADE,
-    role              TEXT NOT NULL,
-    uploader_name     TEXT,
-    uploader_role     TEXT NOT NULL,
-    file_path         TEXT,
-    mime_type         TEXT,
-    caption           TEXT,
-    latitude          REAL,
-    longitude         REAL,
-    gps_accuracy_m    REAL,
-    side_of_road      TEXT NOT NULL DEFAULT 'UNCERTAIN',
-    gate_label        TEXT,
-    captured_at       TEXT,
-    uploaded_at       TEXT NOT NULL,
-    ai_analysis_json  TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_evidence_grievance ON evidence_uploads(grievance_id, uploaded_at);
-
-CREATE TABLE IF NOT EXISTS disputes (
-    id                      TEXT PRIMARY KEY,
-    grievance_id            TEXT NOT NULL REFERENCES grievances(id) ON DELETE CASCADE,
-    trigger_evidence_id     TEXT REFERENCES evidence_uploads(id),
-    related_grievance_id    TEXT REFERENCES grievances(id),
-    dispute_type            TEXT NOT NULL,
-    status                  TEXT NOT NULL DEFAULT 'OPEN',
-    summary                 TEXT NOT NULL,
-    geo_comparison_json     TEXT,
-    visual_comparison_json  TEXT,
-    previous_conclusion     TEXT,
-    revised_conclusion      TEXT NOT NULL,
-    uncertainty_statement   TEXT NOT NULL,
-    created_at              TEXT NOT NULL,
-    resolved_at             TEXT,
-    resolved_by_official    TEXT,
-    official_rationale      TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_disputes_grievance ON disputes(grievance_id, status);
-
-CREATE TABLE IF NOT EXISTS agent_traces (
-    id            TEXT PRIMARY KEY,
-    grievance_id  TEXT NOT NULL REFERENCES grievances(id) ON DELETE CASCADE,
-    run_id        TEXT NOT NULL,
-    seq           INTEGER NOT NULL,
-    phase         TEXT NOT NULL,
-    actor         TEXT NOT NULL,
-    summary       TEXT NOT NULL,
-    payload_json  TEXT,
-    latency_ms    INTEGER,
-    model_name    TEXT,
-    retry_count   INTEGER NOT NULL DEFAULT 0,
-    created_at    TEXT NOT NULL,
-    UNIQUE(run_id, seq)
-);
-
-CREATE INDEX IF NOT EXISTS idx_traces_grievance_run ON agent_traces(grievance_id, run_id, seq);
-```
+> **Mandatory Red Line:** No agent, citizen confirmation, or department upload can transition a case to `CLOSED`. Only `POST /api/admin/grievances/{grievance_id}/decision` with `action="APPROVE_CLOSE"` can close a case.
 
 ---
 
-## 5. REST API Endpoints
+## 4. SQLAlchemy 2.0 Schema (5 Portable Tables)
 
-### `GET /api/health`
-Returns service, SQLite, and Gemini configuration readiness (never returns secrets).
-```json
-{
-  "status": "ok",
-  "database": "connected",
-  "gemini_configured": true,
-  "gemini_model": "gemini-3.8-flash",
-  "version": "0.1.0"
-}
-```
+Default `DATABASE_URL=sqlite:///./civicresolve.db`; PostgreSQL-ready with zero query changes.
 
-### `GET /api/grievances`
-Query params (all optional): `status`, `department`, `has_open_dispute` (`true`/`false`), `search`.
-```json
-{
-  "items": [
-    {
-      "id": "uuid",
-      "title": "Standing water near school entrance",
-      "category": "drainage_waterlogging",
-      "status": "DISPUTED",
-      "department": "stormwater_drainage",
-      "latitude": 12.9716,
-      "longitude": 77.5946,
-      "side_of_road": "NORTH",
-      "gate_label": null,
-      "official_lock": true,
-      "open_dispute_count": 1,
-      "evidence_count": 3,
-      "revision_count": 2,
-      "confidence_score": 0.62,
-      "uncertainty_note": "Opposite-side gate waterlogging confirmed visually; drain interconnection unverified.",
-      "updated_at": "2026-12-19T07:15:00Z"
-    }
-  ],
-  "total": 1
-}
-```
+### 1. `grievances`
+| Column | SQLAlchemy Type | Notes |
+|---|---|---|
+| `id` | `String(36)` PK | UUIDv4 |
+| `title`, `description`, `category` | `String(200)` / `Text` / `String(80)` | NOT NULL |
+| `status` | `String(40)` | Default `OPEN`, indexed |
+| `department` | `String(60)` | Default `general_civic`, indexed |
+| `dept_ack_status` | `String(20)` | Default `PENDING_ACK` |
+| `routing_matrix_key` | `String(80)` | Nullable |
+| `latitude`, `longitude`, `gps_accuracy_m` | `Float` | Lat/Lng NOT NULL |
+| `road_segment_id` | `String(80)` | Nullable, indexed |
+| `side_of_road`, `gate_label` | `String(20)` / `String(80)` | Default `UNCERTAIN` / nullable |
+| `parent_grievance_id` | `String(36)` FK -> `grievances.id` | Nullable (non-destructive split link) |
+| `embedding_json` | `JSON` | Stored `nemotron-3.5-embed-1b` passage vector for cosine fallback |
+| `official_lock` | `Boolean` | NOT NULL, default `True` |
+| `needs_admin_review` | `Boolean` | NOT NULL, default `False`, indexed |
+| `escalation_level` | `Integer` | Default `0` |
+| `citizen_confirmed` | `Boolean` | Default `False` |
+| `revision_count` | `Integer` | Default `0` |
+| `confidence_score` | `Float` | Nullable (`0.0–1.0`) |
+| `last_agent_name` | `String(40)` | Nullable |
+| `current_conclusion`, `uncertainty_note` | `Text` | Nullable |
+| `official_decision_by`, `official_decision_role`, `official_decision_at`, `official_decision_note` | `String` / `Text` | Nullable |
+| `created_at`, `updated_at` | `String(30)` | ISO-8601 UTC NOT NULL |
 
-### `POST /api/grievances`
-Content-Type: `multipart/form-data`
-- **Required:** `title`, `description`, `category`, `latitude`, `longitude`
-- **Optional (non-blocking if missing):** `photo` (image file), `caption`, `uploader_name`, `gps_accuracy_m`, `road_segment_id`, `side_of_road`, `gate_label`, `captured_at`
-- **Behavior:** Inserts grievance + optional `RESIDENT_INITIAL` evidence, executes real agent intake pipeline (`department_router` + `duplicate_guard` + Gemini analysis if photo/text requires it), emits trace events, transitions `OPEN -> ASSIGNED` without over-blocking missing non-critical fields.
-- **Response `201 Created`:** `{ "grievance": {...}, "evidence": {...}|null, "run_id": "uuid", "traces": [...] }`
+### 2. `evidence_uploads`
+- `id` (`String(36)` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
+- `role` (`String(32)`), `uploader_id` (`String(80)`), `uploader_name` (`String(120)`), `uploader_role` (`String(32)`)
+- `file_path` (`String(255)`), `mime_type` (`String(80)`), `caption` (`Text`)
+- `latitude`, `longitude`, `gps_accuracy_m` (`Float`), `side_of_road` (`String(20)`), `gate_label` (`String(80)`)
+- `captured_at`, `uploaded_at` (`String(30)`)
+- `analysis_model_id` (`String(100)`), `ai_analysis_json` (`JSON`), `raw_reasoning_excerpt` (`Text`)
 
-### `GET /api/grievances/{grievance_id}`
-Returns full case record:
-```json
-{
-  "grievance": { "...": "full grievances row (official_lock as boolean)" },
-  "evidence_uploads": [ { "...": "parsed ai_analysis object + file_url" } ],
-  "disputes": [ { "...": "parsed geo_comparison & visual_comparison objects" } ],
-  "agent_traces": [ { "...": "ordered by created_at, seq" } ],
-  "road_reference": {
-    "road_segment_id": "school-rd-01",
-    "centerline": [[12.97160, 77.59430], [12.97160, 77.59490]]
-  },
-  "allowed_official_actions": ["MARK_PARTIAL", "REOPEN", "SPLIT_NEW_CASE", "REASSIGN_DEPT", "DISMISS_DISPUTE", "APPROVE_CLOSE"]
-}
-```
+### 3. `disputes` (Immutable History)
+- `id` (`String(36)` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
+- `trigger_evidence_id` (FK -> `evidence_uploads.id`, nullable), `related_grievance_id` (FK -> `grievances.id`, nullable)
+- `triggered_by_role` (`String(32)`), `escalated_by_agent` (`String(40)`)
+- `dispute_type` (`String(40)`), `status` (`String(32)`, default `OPEN`, indexed)
+- `summary` (`Text`), `geo_comparison_json` (`JSON`), `visual_comparison_json` (`JSON`)
+- `previous_conclusion` (`Text`), `revised_conclusion` (`Text`), `uncertainty_statement` (`Text`)
+- `created_at`, `resolved_at` (`String(30)`), `resolved_by_official` (`String(120)`), `official_rationale` (`Text`)
 
-### `POST /api/grievances/{grievance_id}/evidence`
-Content-Type: `multipart/form-data`
-- **Required:** `role` (`DEPT_COMPLETION` | `RESIDENT_DISPUTE` | `OFFICIAL_INSPECTION`), `uploader_role`
-- **Optional:** `photo` (image file), `caption`, `uploader_name`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`, `captured_at`
-- **Behavior:** Persists evidence, runs live hybrid verification (`geo_check`, `duplicate_guard`, Gemini multimodal photo comparison, conclusion revision, `disputes` creation if unresolved/contradictory, `state_machine` transition). Never auto-`CLOSED`.
-- **Response `201 Created`:**
-```json
-{
-  "grievance": { "...": "updated grievance" },
-  "evidence": { "...": "created evidence_upload with file_url & ai_analysis" },
-  "dispute_created": { "...": "created disputes row or null" },
-  "run_id": "uuid",
-  "traces": [ "..." ]
-}
-```
+### 4. `agent_traces` (Append-Only Execution Telemetry)
+- `id` (`String(36)` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
+- `run_id` (`String(36)`, indexed), `seq` (`Integer`), `UNIQUE(run_id, seq)`
+- `phase` (`String(20)`), `agent_name` (`String(40)`), `model_id` (`String(100)`, nullable), `endpoint_type` (`String(40)`)
+- `key_alias` (`String(60)`, masked only — never full key)
+- `tool_calls_json` (`JSON`), `confidence_score` (`Float`, nullable), `uncertainty_note` (`Text`, nullable)
+- `fallback_used` (`Boolean`, default `False`), `summary` (`Text`), `payload_json` (`JSON`)
+- `latency_ms` (`Integer`, nullable), `retry_count` (`Integer`, default `0`), `created_at` (`String(30)`)
 
-### `POST /api/grievances/{grievance_id}/analyze`
-Optional JSON body: `{ "reason": "Manual re-evaluation" }`.
-Re-runs live agent evaluation across all uploaded evidence for the case. Returns `{ "grievance": {...}, "run_id": "uuid", "traces": [...] }`.
+### 5. `audit_logs` (Append-Only Human & Guard Action Ledger)
+- `id` (`String(36)` PK), `grievance_id` (FK -> `grievances.id`, CASCADE, indexed)
+- `actor_id` (`String(80)`), `actor_role` (`String(32)`), `action` (`String(60)`)
+- `from_status` (`String(40)`, nullable), `to_status` (`String(40)`, nullable)
+- `rationale` (`Text`, nullable), `metadata_json` (`JSON`), `created_at` (`String(30)`)
 
-### `GET /api/grievances/{grievance_id}/traces`
-Optional query param: `run_id`. Returns `{ "grievance_id": "uuid", "items": [...] }` ordered by `created_at ASC, seq ASC`.
+---
 
-### `GET /api/grievances/{grievance_id}/disputes`
-Returns `{ "grievance_id": "uuid", "items": [...] }` preserving full immutable dispute history.
+## 5. Role-Scoped REST API Endpoints
 
-### `POST /api/grievances/{grievance_id}/official-decision`
-Authorised municipal official sign-off endpoint. Enforces `official_lock`.
-- **Request JSON:**
+### System & Shared Read Endpoints
+- `GET /api/health` — DB dialect (`sqlite`/`postgresql`), key readiness booleans & pool count (**zero secrets**), configured model IDs:
   ```json
   {
-    "official_id": "off-ward-12",
-    "official_role": "Assistant Engineer",
+    "status": "ok",
+    "database_dialect": "sqlite",
+    "nvidia_keys_configured": {
+      "intake": true,
+      "retrieval": true,
+      "routing": true,
+      "vision": true,
+      "pool_count": 2,
+      "default": true,
+      "safety": false,
+      "olostep": false
+    },
+    "models": {
+      "intake_coordination_escalation": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "embeddings": "nvidia/nemotron-3.5-embed-1b",
+      "rerank": "nvidia/nemotron-3.5-rerank-1b",
+      "routing": "nvidia/nemotron-3.5-decision-8b",
+      "vision": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "safety": "nvidia/nemoguard-jailbreak-detect"
+    }
+  }
+  ```
+- `GET /api/grievances` — Query filters: `status`, `department`, `dept_ack_status`, `has_open_dispute`, `needs_admin_review`, `search`.
+- `GET /api/grievances/{grievance_id}` — Full record (`grievance`, `evidence_uploads`, `disputes`, `agent_traces`, `audit_logs`, `road_reference`, `allowed_actions`).
+- `GET /api/grievances/{grievance_id}/traces` — Optional `?run_id=...`, ordered by `created_at ASC, seq ASC`.
+- `GET /api/grievances/{grievance_id}/disputes` — Full immutable dispute history.
+- `GET /api/grievances/{grievance_id}/audit-logs` — Full append-only audit log.
+- `GET /api/evidence/{evidence_id}/file` — Streams image safely (path-traversal protected).
+
+### Citizen Endpoints
+- `POST /api/citizen/grievances` (`multipart/form-data`) — Required: `title`, `description`, `category`, `latitude`, `longitude`. Optional (non-blocking): `photo`, `caption`, `citizen_id`, `citizen_name`, `gps_accuracy_m`, `road_segment_id`, `side_of_road`, `gate_label`, `captured_at`. Runs **Safety (optional) → Intake → Investigation → Routing → Coordination**. Returns `201`.
+- `POST /api/citizen/grievances/{grievance_id}/confirm` (`JSON`: `{ "citizen_id": "...", "note": "..." }`) — Logs citizen confirmation (`audit_logs` + `citizen_confirmed=true`). **Does NOT unlock or close the case.**
+- `POST /api/citizen/grievances/{grievance_id}/dispute` (`multipart/form-data`) — Required: `description` (or `caption`), optional `photo`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`, `citizen_id`, `citizen_name`. Runs **Investigation → Verification (Omni 30B → Decision 8B + Python checks) → Escalation**. Creates immutable `disputes` row, keeps `official_lock=true`. Returns `201`.
+
+### Department Official Endpoints
+- `POST /api/department/grievances/{grievance_id}/accept` (`JSON`: `{ "official_id": "...", "note": "..." }`) — Marks `dept_ack_status=ACCEPTED`, moves to `IN_PROGRESS`, writes `audit_logs`.
+- `POST /api/department/grievances/{grievance_id}/reject` (`JSON`: `{ "official_id": "...", "reason": "..." }`) — Requires `reason`; marks `dept_ack_status=REJECTED`, triggers **Escalation Agent** → `ESCALATED`, `needs_admin_review=true`, writes `audit_logs`.
+- `POST /api/department/grievances/{grievance_id}/progress` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, GPS metadata. Logs `DEPT_PROGRESS` evidence & `audit_logs`.
+- `POST /api/department/grievances/{grievance_id}/completion-evidence` (`multipart/form-data`) — `official_id`, `note`, optional `photo`, `latitude`, `longitude`, `gps_accuracy_m`, `side_of_road`, `gate_label`. Runs **Verification Agent → Decision 8B + Python checks**. Moves to `PENDING_VERIFICATION` (**never `CLOSED`**; `official_lock=true`).
+
+### Authorised Official / Administrator Endpoints
+- `POST /api/admin/grievances/{grievance_id}/decision` (`JSON`):
+  ```json
+  {
+    "actor_id": "admin-ward-12",
+    "actor_role": "ADMINISTRATOR",
     "action": "SPLIT_NEW_CASE",
     "rationale": "North Gate drain cleared; opening linked case for South Gate waterlogging.",
     "target_department": null,
@@ -260,60 +190,40 @@ Authorised municipal official sign-off endpoint. Enforces `official_lock`.
     "override_dispute_warning": false
   }
   ```
-- **Validation & Lock Errors:**
-  - `403 Forbidden` (`UNAUTHORIZED_OFFICIAL`): Missing `official_id`, `official_role`, or empty `rationale`.
-  - `409 Conflict` (`DISPUTE_OVERRIDE_REQUIRED`): `action == "APPROVE_CLOSE"` while open dispute exists and `override_dispute_warning != true`.
-  - `409 Conflict` (`INVALID_STATE_TRANSITION`): Disallowed by `state_machine`.
-- **Response `200 OK`:**
-  ```json
-  {
-    "grievance": { "...": "updated primary grievance" },
-    "split_grievance": { "...": "newly linked grievance if SPLIT_NEW_CASE, else null" },
-    "updated_dispute": { "...": "updated dispute status, rationale preserved" },
-    "run_id": "uuid",
-    "traces": [ "..." ]
-  }
-  ```
-
-### `GET /api/evidence/{evidence_id}/file`
-Streams the uploaded image file with its validated `Content-Type`. Rejects any path outside `UPLOADS_DIR` (`400`/`404`).
+  - Actions: `APPROVE_CLOSE` | `REQUEST_MORE_EVIDENCE` | `MARK_PARTIAL` | `REOPEN` | `SPLIT_NEW_CASE` | `REASSIGN_DEPT` | `DISMISS_DISPUTE`.
+  - Errors: `403 UNAUTHORIZED_OFFICIAL` (missing `actor_id`, invalid `actor_role`, or empty `rationale`); `409 DISPUTE_OVERRIDE_REQUIRED` (`APPROVE_CLOSE` on open dispute without `override_dispute_warning: true`); `409 INVALID_STATE_TRANSITION`.
+  - Writes immutable `audit_logs` + `agent_traces` (`agent_name="human:official"`).
+- `POST /api/admin/grievances/{grievance_id}/analyze` — Re-runs live Investigation / Verification / Routing / Escalation pipeline and returns a new `run_id` + trace events.
 
 ---
 
 ## 6. Structured Trace Event Schema
-
-Every step of every agent run emits an immutable `agent_traces` record following **`PLAN -> TOOL_CALL -> TOOL_RESULT -> UNCERTAINTY -> DECISION`**:
 
 ```json
 {
   "id": "uuid",
   "grievance_id": "uuid",
   "run_id": "uuid",
-  "seq": 2,
+  "seq": 3,
   "phase": "TOOL_RESULT",
-  "actor": "tool:geo_check",
-  "summary": "Distance 31.4m; opposite side of road centerline (NORTH vs SOUTH).",
-  "payload": {
-    "distance_m": 31.4,
-    "gps_accuracy_combined_m": 10.0,
-    "road_segment_id": "school-rd-01",
-    "previous_side": "NORTH",
-    "new_side": "SOUTH",
-    "relation": "OPPOSITE_SIDE"
-  },
-  "latency_ms": 2,
-  "model_name": null,
-  "retry_count": 0,
-  "created_at": "2026-12-19T07:14:58Z"
+  "agent_name": "investigation",
+  "model_id": "nvidia/nemotron-3.5-rerank-1b",
+  "endpoint_type": "local_cosine_fallback",
+  "key_alias": "retrieval:nvapi-...a1b2",
+  "tool_calls": [
+    {
+      "tool": "geo_check",
+      "args": { "road_segment_id": "school-rd-01" },
+      "result": { "distance_m": 31.4, "relation": "OPPOSITE_SIDE", "merge_allowed": false }
+    }
+  ],
+  "confidence_score": 0.91,
+  "uncertainty_note": "Hosted rerank endpoint returned 404; fell back to local cosine similarity. Hard geo_check blocks blind merge.",
+  "fallback_used": true,
+  "summary": "Semantic match high (0.84) via cosine fallback, but geo_check flagged OPPOSITE_SIDE -> NO_MERGE.",
+  "payload": { "cosine_similarity": 0.84, "distance_m": 31.4, "relation": "OPPOSITE_SIDE" },
+  "latency_ms": 148,
+  "retry_count": 1,
+  "created_at": "2026-12-19T07:25:00Z"
 }
 ```
-
-Standard `actor` values:
-- `agent:gemini-3.8-flash`
-- `tool:geo_check`
-- `tool:department_router`
-- `tool:duplicate_guard`
-- `tool:vision_compare`
-- `tool:state_machine`
-- `tool:official_lock`
-- `human:official`
